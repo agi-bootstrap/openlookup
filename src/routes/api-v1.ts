@@ -87,6 +87,7 @@ apiV1Route.post("/phone-spam", async (c) =>
     requestSchema: PhoneReq,
     cacheKey: (p) => p.phone_number.toLowerCase().trim(),
     validate: (p) => detectSpamHeuristics(p.phone_number),
+    oneLookupShape: shapeBuilders["phone-spam"],
   }),
 );
 
@@ -98,6 +99,7 @@ apiV1Route.post("/phone-scrub", async (c) =>
     requestSchema: PhoneReq,
     cacheKey: (p) => p.phone_number.toLowerCase().trim(),
     validate: (p) => scrubPhone(p.phone_number),
+    oneLookupShape: shapeBuilders["phone-scrub"],
   }),
 );
 
@@ -119,6 +121,7 @@ apiV1Route.post("/mnp-lookup", async (c) =>
     requestSchema: PhoneReq,
     cacheKey: (p) => p.phone_number.toLowerCase().trim(),
     validate: (p) => mnpLookup(p.phone_number),
+    oneLookupShape: shapeBuilders["mnp-lookup"],
   }),
 );
 
@@ -128,6 +131,7 @@ apiV1Route.post("/nt-lookup", async (c) =>
     requestSchema: PhoneReq,
     cacheKey: (p) => p.phone_number.toLowerCase().trim(),
     validate: (p) => ntLookup(p.phone_number),
+    oneLookupShape: shapeBuilders["nt-lookup"],
   }),
 );
 
@@ -139,6 +143,7 @@ apiV1Route.post("/reverse-ip-append", async (c) =>
     requestSchema: IpReq,
     cacheKey: (p) => p.ip.toLowerCase().trim(),
     validate: (p) => reverseIpAppend(p.ip),
+    oneLookupShape: shapeBuilders["reverse-ip-append"],
   }),
 );
 
@@ -148,6 +153,7 @@ apiV1Route.post("/reverse-phone-lookup", async (c) =>
     requestSchema: PhoneReq,
     cacheKey: (p) => p.phone_number.toLowerCase().trim(),
     validate: (p) => reversePhoneLookup(p.phone_number),
+    oneLookupShape: shapeBuilders["reverse-phone-lookup"],
   }),
 );
 
@@ -157,6 +163,7 @@ apiV1Route.post("/reverse-email-append", async (c) =>
     requestSchema: EmailReq,
     cacheKey: (p) => p.email.toLowerCase().trim(),
     validate: (p) => reverseEmailAppend(p.email),
+    oneLookupShape: shapeBuilders["reverse-email-append"],
   }),
 );
 
@@ -180,6 +187,7 @@ apiV1Route.post("/phone-append", async (c) =>
     cacheKey: (p) =>
       `${p.first_name}|${p.last_name}|${p.address ?? ""}|${p.zip ?? ""}`.toLowerCase(),
     validate: (p) => phoneAppend(p),
+    oneLookupShape: shapeBuilders["phone-append"],
   }),
 );
 
@@ -190,6 +198,7 @@ apiV1Route.post("/email-append", async (c) =>
     cacheKey: (p) =>
       `${p.first_name}|${p.last_name}|${p.address ?? ""}|${p.zip ?? ""}`.toLowerCase(),
     validate: (p) => emailAppend(p),
+    oneLookupShape: shapeBuilders["email-append"],
   }),
 );
 
@@ -214,6 +223,7 @@ apiV1Route.post("/mobile-finder", async (c) =>
     cacheKey: (p) =>
       `${p.profile_url ?? ""}|${p.work_email ?? ""}|${p.personal_email ?? ""}`.toLowerCase(),
     validate: (p) => mobileFinder(p),
+    oneLookupShape: shapeBuilders["mobile-finder"],
   }),
 );
 
@@ -233,6 +243,7 @@ apiV1Route.post("/email-enrichment", async (c) =>
     requestSchema: EmailEnrichReq,
     cacheKey: (p) => `${p.first_name}|${p.last_name}|${p.company_domain}`.toLowerCase(),
     validate: (p) => emailEnrichment(p),
+    oneLookupShape: shapeBuilders["email-enrichment"],
   }),
 );
 
@@ -254,6 +265,7 @@ apiV1Route.post("/website-scraper", async (c) =>
     requestSchema: UrlReq,
     cacheKey: (p) => p.url.toLowerCase().trim(),
     validate: (p) => websiteScraper(p.url),
+    oneLookupShape: shapeBuilders["website-scraper"],
   }),
 );
 
@@ -263,6 +275,7 @@ apiV1Route.post("/website-contacts-scraper", async (c) =>
     requestSchema: DomainReq,
     cacheKey: (p) => p.domain.toLowerCase().trim(),
     validate: (p) => websiteContactsScraper(p.domain),
+    oneLookupShape: shapeBuilders["website-contacts-scraper"],
   }),
 );
 
@@ -272,6 +285,7 @@ apiV1Route.post("/domain-seo-intelligence", async (c) =>
     requestSchema: DomainReq,
     cacheKey: (p) => p.domain.toLowerCase().trim(),
     validate: (p) => domainSeoIntelligence(p.domain),
+    oneLookupShape: shapeBuilders["domain-seo-intelligence"],
   }),
 );
 
@@ -283,6 +297,7 @@ apiV1Route.post("/search-intent-lookup", async (c) =>
       `${p.query}|${p.location ?? ""}|${p.num_results ?? 10}`.toLowerCase(),
     validate: (p) =>
       searchIntentLookup(p.query, { location: p.location, num_results: p.num_results }),
+    oneLookupShape: shapeBuilders["search-intent-lookup"],
   }),
 );
 
