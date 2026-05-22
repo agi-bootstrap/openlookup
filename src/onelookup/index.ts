@@ -7,6 +7,6 @@ import { hlrLookupShape } from "./shapes/hlr-lookup";
  * `oneLookupShape: shapeBuilders[endpoint]`; the parity test iterates the keys.
  * Builders are added here as each endpoint is implemented.
  */
-export const shapeBuilders: Partial<Record<EndpointType, ShapeBuilder<never>>> = {
-  "hlr-lookup": hlrLookupShape as ShapeBuilder<never>,
+export const shapeBuilders: Partial<Record<EndpointType, ShapeBuilder<unknown>>> = {
+  "hlr-lookup": hlrLookupShape as ShapeBuilder<unknown>,
 };
