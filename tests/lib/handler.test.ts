@@ -265,8 +265,8 @@ describe("runHandler — cache hit", () => {
 
     expect(body2.data.metadata.cache_hit).toBe(true);
     expect(body2.data.metadata.credits_used).toBe(0);
-    expect(body2.data.metadata.cached_at).toBeDefined();
     expect(typeof body2.data.metadata.cached_at).toBe("string");
+    expect(body2.data.metadata.cached_at).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     // Validator was NOT called again
     expect(validateCalled).toBe(1);
     // Balance unchanged after cache hit
@@ -625,8 +625,7 @@ describe("runHandler — envelope shape", () => {
 
     expect(body.success).toBe(true);
     expect(body.data.request.type).toBe("email");
-    expect(typeof body.data.request.id).toBe("string");
-    expect(body.data.request.id.length).toBeGreaterThan(0);
+    expect(body.data.request.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(typeof body.data.request.processing_time_ms).toBe("number");
     expect(body.data.metadata.api_version).toBe("1.0");
     expect(body.data.metadata.schema_version).toBe("1.0");

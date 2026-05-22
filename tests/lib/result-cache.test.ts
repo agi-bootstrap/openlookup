@@ -54,7 +54,6 @@ describe("result-cache — setCached / getCached round-trip", () => {
     const entry = makeEntry({ insights: { value: 123 } });
     setCached("phone", "test-input", entry);
     const hit = getCached("phone", "test-input");
-    expect(hit).not.toBeUndefined();
     expect(hit?.insights).toEqual({ value: 123 });
     expect(hit?.data_sources).toEqual(["test-source"]);
   });
@@ -187,7 +186,6 @@ describe("result-cache — TTL boundary", () => {
     const entry = makeEntry({ insights: { fresh: true } });
     setCached("phone", "fresh-key", entry);
     const hit = getCached("phone", "fresh-key");
-    expect(hit).not.toBeUndefined();
     expect(hit?.insights).toEqual({ fresh: true });
   });
 
@@ -197,19 +195,11 @@ describe("result-cache — TTL boundary", () => {
     expect(getCached("phone", "evict-me")).toBeUndefined();
   });
 
-  it("LRU evicts the oldest entry when the bucket exceeds MAX_ENTRIES_PER_ENDPOINT", () => {
-    // We test the eviction contract by inserting MAX+1 entries and confirming the
-    // first one is gone. This exercises the cap without needing clock injection.
-    // MAX_ENTRIES_PER_ENDPOINT = 10,000 in production but we use a tiny unique
-    // endpoint name to get a fresh bucket, then just verify the LRU invariant via
-    // the underlying LruCache semantics (covered by lru-cache.test.ts).
-    // Here we use a very small count to verify setCached/getCached are backed by
-    // the LRU at all — confirmed by clearing and observing absence.
-    const entry = makeEntry({ insights: { lru: "verified" } });
-    setCached("lru-test-endpoint", "check", entry);
-    clearResultCache("lru-test-endpoint");
-    expect(getCached("lru-test-endpoint", "check")).toBeUndefined();
-  });
+  // NOTE: LRU capacity eviction (MAX_ENTRIES_PER_ENDPOINT) is NOT tested here.
+  // result-cache.ts hardcodes the cap at 10,000 with no test override hook, so
+  // exercising eviction at this layer would require inserting 10,001 entries.
+  // The underlying LRU eviction behavior is covered by tests/lib/lru-cache.test.ts;
+  // result-cache.ts is a thin keyed wrapper over that cache.
 });
 
 // ---------------------------------------------------------------------------
