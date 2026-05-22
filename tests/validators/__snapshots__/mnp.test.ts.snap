@@ -1,0 +1,43 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: mnp — locks current behavior, may include bugs full output for a canonical GB mobile 1`] = `
+{
+  "classification": {
+    "port_history": "UNAVAILABLE",
+    "portability_status": "UNKNOWN",
+  },
+  "data_sources": [
+    "libphonenumber",
+  ],
+  "insights": {
+    "number_info": {
+      "country": "GB",
+      "e164": "+447700000001",
+      "line_type": "MOBILE",
+      "national_number": "7700000001",
+    },
+    "portability": {
+      "current_carrier": null,
+      "is_ported": null,
+      "original_carrier": null,
+      "port_date": null,
+      "port_type": null,
+      "porting_status": "UNKNOWN",
+    },
+  },
+  "recommendations": {
+    "business_rules": {
+      "treat_as_ported": false,
+    },
+    "primary_action": "APPROVE",
+    "secondary_actions": [],
+    "user_message": "Number format valid; porting database not consulted.",
+  },
+  "risk_assessment": {
+    "confidence_level": 40,
+    "fraud_score": 10,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;

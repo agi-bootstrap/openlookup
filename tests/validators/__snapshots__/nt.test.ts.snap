@@ -1,0 +1,46 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: nt — locks current behavior, may include bugs full output for a canonical GB mobile 1`] = `
+{
+  "classification": {
+    "line_type": "MOBILE",
+    "number_format": "E.164_VALID",
+  },
+  "data_sources": [
+    "libphonenumber",
+  ],
+  "insights": {
+    "number_type": {
+      "is_landline": false,
+      "is_mobile": true,
+      "is_premium": false,
+      "is_toll_free": false,
+      "is_voip": false,
+      "type": "MOBILE",
+    },
+    "validation": {
+      "country": "GB",
+      "country_calling_code": "44",
+      "e164": "+447700000001",
+      "national": "07700 000001",
+      "possible": true,
+      "valid_format": true,
+    },
+  },
+  "recommendations": {
+    "business_rules": {
+      "sms_allowed": true,
+      "voice_allowed": true,
+    },
+    "primary_action": "APPROVE",
+    "secondary_actions": [],
+    "user_message": "Number type identified.",
+  },
+  "risk_assessment": {
+    "confidence_level": 90,
+    "fraud_score": 10,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;

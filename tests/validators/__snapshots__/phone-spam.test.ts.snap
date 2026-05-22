@@ -1,0 +1,49 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: phone-spam — locks current behavior, may include bugs full output for a canonical clean GB mobile 1`] = `
+{
+  "classification": {
+    "block_recommended": false,
+    "community_consensus": "INSUFFICIENT_DATA",
+    "spam_category": "CLEAR",
+  },
+  "data_sources": [
+    "libphonenumber",
+    "heuristic-only",
+  ],
+  "insights": {
+    "country": "GB",
+    "line_type": "MOBILE",
+    "pattern_analysis": {
+      "digit_entropy": 2.5219280948873624,
+      "repeated_digit_ratio": 0.4,
+      "sequential_pattern": false,
+    },
+    "spam_intelligence": {
+      "community_label": null,
+      "first_reported": null,
+      "indicators": [],
+      "last_reported": null,
+      "report_count": null,
+      "spam_likelihood": "LOW",
+      "spam_score": 0,
+    },
+  },
+  "recommendations": {
+    "business_rules": {
+      "require_consent_verification": false,
+      "sms_allowed": true,
+      "voice_allowed": true,
+    },
+    "primary_action": "APPROVE",
+    "secondary_actions": [],
+    "user_message": "Number appears clean.",
+  },
+  "risk_assessment": {
+    "confidence_level": 60,
+    "fraud_score": 0,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;

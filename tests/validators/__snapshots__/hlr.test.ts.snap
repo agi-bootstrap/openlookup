@@ -1,0 +1,56 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: hlr — locks current behavior, may include bugs full output for a canonical GB mobile 1`] = `
+{
+  "classification": {
+    "connection_status": "ACTIVE",
+    "international_format_valid": true,
+    "mobile_subscriber": true,
+  },
+  "data_sources": [
+    "libphonenumber",
+  ],
+  "insights": {
+    "carrier": {
+      "name": null,
+      "type": "MOBILE",
+    },
+    "connectivity": {
+      "is_reachable": true,
+      "msisdn": "+447700000001",
+      "reachable_status": "1",
+      "reason": "Format valid; live HLR not consulted (no SS7 carrier in this build)",
+      "verification_method": "format-only",
+    },
+    "network": {
+      "country": "GB",
+      "mcc": null,
+      "mnc": null,
+      "original_mcc": null,
+      "original_mnc": null,
+      "roaming": false,
+      "roaming_country": null,
+    },
+    "ported": {
+      "current_network": null,
+      "is_ported": null,
+      "original_network": null,
+    },
+  },
+  "recommendations": {
+    "business_rules": {
+      "sms_allowed": true,
+      "voice_allowed": true,
+    },
+    "primary_action": "APPROVE",
+    "secondary_actions": [],
+    "user_message": "Number format valid for SMS.",
+  },
+  "risk_assessment": {
+    "confidence_level": 50,
+    "fraud_score": 10,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;
