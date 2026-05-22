@@ -26,14 +26,20 @@ import { config } from "../../src/config";
 // ---------------------------------------------------------------------------
 // Inline the same ConfigSchema so we can drive it with arbitrary inputs.
 // If the source schema changes, these tests will expose the drift.
+//
+// `srcDir` is the directory of src/config.ts. The source uses
+// `path.resolve(import.meta.dir, "../data/...")` where its `import.meta.dir`
+// is src/. This test file lives in tests/lib/, so we anchor on the real src
+// directory and otherwise mirror the source's resolve call verbatim.
 // ---------------------------------------------------------------------------
+const srcDir = path.resolve(import.meta.dir, "../../src");
 const ConfigSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-  DB_PATH: z.string().default(path.resolve(import.meta.dir, "../../src", "../data/openlookup.db")),
+  DB_PATH: z.string().default(path.resolve(srcDir, "../data/openlookup.db")),
   GEOLITE2_PATH: z
     .string()
-    .default(path.resolve(import.meta.dir, "../../src", "../data/GeoLite2-City.mmdb")),
+    .default(path.resolve(srcDir, "../data/GeoLite2-City.mmdb")),
   ALLOWED_ORIGINS: z.string().default(""),
 });
 
@@ -100,7 +106,7 @@ describe("config singleton (live env)", () => {
     }).toThrow();
   });
 
-  it("nodeEnv is 'test' in the test environment (DB_PATH=:memory: preload sets test env)", () => {
+  it("nodeEnv is 'test' or 'development' in the test environment", () => {
     // The test preload sets DB_PATH=:memory: but NODE_ENV is set by the caller.
     // In CI / bun test runs the preload doesn't set NODE_ENV, but `bun test`
     // itself sets NODE_ENV=test by default. Accept 'test' or 'development'.
