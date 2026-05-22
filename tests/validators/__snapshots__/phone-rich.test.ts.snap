@@ -1,0 +1,76 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: phone-rich — locks current behavior, may include bugs full output for a canonical GB mobile 1`] = `
+{
+  "classification": {
+    "carrier_type": "MOBILE_CARRIER",
+    "connection_quality": "GOOD",
+    "line_type": "MOBILE",
+    "number_status": "ACTIVE",
+    "portability_status": "NOT_PORTED",
+    "service_type": "MOBILE",
+  },
+  "data_sources": [
+    "libphonenumber",
+  ],
+  "insights": {
+    "behavioral": {
+      "account_age_estimate": "UNKNOWN",
+      "business_hours_usage": true,
+      "usage_pattern": "REGULAR",
+    },
+    "compliance": {
+      "dnc_listed": false,
+      "dnc_status": "UNKNOWN",
+      "dno_flag": false,
+      "good_number": true,
+      "number_quality": "GOOD",
+    },
+    "location": {
+      "country": "GB",
+      "metro_area": null,
+      "timezone": null,
+    },
+    "raw_api_fields": {
+      "country": "GB",
+      "country_calling_code": "44",
+      "e164": "+447700000001",
+      "ext": null,
+      "number": "7700000001",
+    },
+    "reachability": {
+      "is_reachable": true,
+      "reachable_status": "1",
+      "reason": "Format valid; live reachability not checked (no SS7/HLR feed in this build)",
+      "verification_method": "format-only",
+    },
+    "risk_indicators": {
+      "burner_probability": 0,
+      "recent_activation": false,
+      "shared_usage": false,
+      "voip_detected": false,
+    },
+    "routing": {
+      "is_ported": false,
+      "lrn": "7700000001",
+      "original_number": "7700000001",
+      "port_type": "0",
+    },
+  },
+  "recommendations": {
+    "business_rules": {
+      "sms_allowed": true,
+      "voice_allowed": true,
+    },
+    "primary_action": "APPROVE",
+    "secondary_actions": [],
+    "user_message": "Phone number is valid.",
+  },
+  "risk_assessment": {
+    "confidence_level": 80,
+    "fraud_score": 10,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;

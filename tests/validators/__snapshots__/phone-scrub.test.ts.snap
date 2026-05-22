@@ -1,0 +1,52 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: phone-scrub — locks current behavior, may include bugs full output for a canonical US number 1`] = `
+{
+  "classification": {
+    "action": "CALLABLE",
+    "confidence": "MEDIUM",
+    "scrub_status": "SCRUBBED",
+  },
+  "data_sources": [
+    "libphonenumber",
+    "heuristic-spam",
+  ],
+  "insights": {
+    "compliance": {
+      "notes": [
+        "DNC registry not consulted (no FCC/CTIA feed wired)",
+        "Litigator list not consulted",
+      ],
+      "tcpa_eligible": true,
+    },
+    "scrub_result": {
+      "country": "US",
+      "dnc_listed": null,
+      "dnc_status": "UNKNOWN",
+      "line_type": "FIXED_LINE_OR_MOBILE",
+      "litigator_listed": null,
+      "litigator_status": "UNKNOWN",
+      "spam_score": 0,
+      "tcpa_safe_to_call": true,
+      "valid_format": true,
+      "wireless": false,
+    },
+  },
+  "recommendations": {
+    "business_rules": {
+      "require_consent_verification": false,
+      "sms_allowed": false,
+      "voice_allowed": true,
+    },
+    "primary_action": "APPROVE",
+    "secondary_actions": [],
+    "user_message": "Number passes format + spam scrub.",
+  },
+  "risk_assessment": {
+    "confidence_level": 60,
+    "fraud_score": 0,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;

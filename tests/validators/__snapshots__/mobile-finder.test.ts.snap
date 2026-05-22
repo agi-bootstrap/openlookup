@@ -1,0 +1,40 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: mobile-finder — locks current behavior, may include bugs full output for a canonical work_email query 1`] = `
+{
+  "classification": {
+    "finder_status": "NO_MATCH",
+    "match_quality": "NONE",
+  },
+  "credits_cost": 0,
+  "data_sources": [],
+  "insights": {
+    "match": {
+      "confidence": 0,
+      "found": false,
+      "match_type": "NO_MATCH",
+      "mobile_number": null,
+      "note": "No B2B people-database wired (paid feeds required)",
+    },
+    "query": {
+      "personal_email": null,
+      "profile_url": null,
+      "work_email": "jane@example.com",
+    },
+  },
+  "recommendations": {
+    "business_rules": {},
+    "primary_action": "ENRICH",
+    "secondary_actions": [
+      "TRY_OTHER_IDENTIFIER",
+    ],
+    "user_message": "No mobile number match for this contact.",
+  },
+  "risk_assessment": {
+    "confidence_level": 100,
+    "fraud_score": 0,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;
