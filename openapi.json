@@ -1,0 +1,499 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OpenLookup API",
+    "version": "1.0.0",
+    "summary": "Validate phone numbers, emails, and IP addresses + 17 other intelligence endpoints.",
+    "description": "Open-source REST API for phone, email, IP, and 16 other validation + intelligence endpoints. Self-hostable, no paywall, all responses transparent about data sources. See /llms.txt for the agent-friendly index and /.well-known/mcp.json for the MCP server.",
+    "contact": { "name": "openlookup", "url": "https://github.com/agi-bootstrap/openlookup" },
+    "license": { "name": "MIT" }
+  },
+  "servers": [
+    { "url": "http://localhost:3000/api/v1", "description": "Local development" }
+  ],
+  "security": [{ "bearerAuth": [] }],
+  "tags": [
+    { "name": "Phone", "description": "Phone number validation, classification, spam scoring, scrub, HLR/MNP/NT lookups." },
+    { "name": "Email", "description": "Email validation, enrichment, append, reverse lookup." },
+    { "name": "IP", "description": "IP geolocation and reverse append." },
+    { "name": "Web", "description": "Website scraping, contact extraction, domain SEO probe, SERP intent." },
+    { "name": "Skip-trace", "description": "Phone/email append from name+address. Stubs unless a data broker is wired." },
+    { "name": "Account", "description": "Org, plan, credit-balance lookups." }
+  ],
+  "paths": {
+    "/phone": {
+      "post": {
+        "operationId": "validate_phone",
+        "summary": "Validate a phone number",
+        "description": "Parse a phone number with libphonenumber-js and return validity, country, line type (mobile/landline/VoIP/toll-free), E.164 form, and risk scoring. Format-invalid input returns HTTP 400 with VALIDATION_FAILED.",
+        "tags": ["Phone"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PhoneRequest" }, "examples": { "us_mobile": { "summary": "Valid US mobile", "value": { "phone_number": "+14155552671" } }, "uk_mobile": { "summary": "Valid UK mobile", "value": { "phone_number": "+447911123456" } }, "garbage": { "summary": "Garbage input -> 400", "value": { "phone_number": "not a phone" } } } } } },
+        "responses": {
+          "200": { "description": "Phone classified", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" }, "examples": { "us_mobile": { "summary": "Valid US mobile", "value": { "success": true, "data": { "request": { "id": "00000000-0000-0000-0000-000000000000", "type": "phone", "input": { "phone_number": "+14155552671" }, "timestamp": "2026-05-21T18:00:00.000Z", "processing_time_ms": 3 }, "insights": { "location": { "country": "US" } }, "classification": { "line_type": "MOBILE", "number_status": "ACTIVE" }, "metadata": { "cache_hit": false, "api_version": "1.0", "schema_version": "1.0", "credits_used": 1, "credits_remaining": 84999, "data_sources": ["libphonenumber"] }, "recommendations": { "primary_action": "APPROVE", "secondary_actions": [], "user_message": "Phone number is valid.", "business_rules": { "sms_allowed": true, "voice_allowed": true } }, "risk_assessment": { "risk_level": "LOW", "fraud_score": 10, "risk_factors": [], "confidence_level": 80 } } } } } } } },
+          "400": { "$ref": "#/components/responses/ValidationFailed" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "402": { "$ref": "#/components/responses/InsufficientCredits" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/email": {
+      "post": {
+        "operationId": "validate_email",
+        "summary": "Validate an email address",
+        "description": "Check syntax + DNS MX + disposable-domain list + role-based-local-part. Format-invalid (no @, control chars) returns HTTP 400; semantically invalid but shape-OK (no MX) returns HTTP 200 with low quality scores.",
+        "tags": ["Email"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EmailRequest" }, "examples": { "valid_free": { "summary": "Valid free-provider email", "value": { "email": "alice@gmail.com" } }, "disposable": { "summary": "Disposable email", "value": { "email": "test@mailinator.com" } } } } } },
+        "responses": {
+          "200": { "description": "Email classified", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } },
+          "400": { "$ref": "#/components/responses/ValidationFailed" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "402": { "$ref": "#/components/responses/InsufficientCredits" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/ip": {
+      "post": {
+        "operationId": "validate_ip",
+        "summary": "Geolocate + classify an IP address",
+        "description": "Backed by MaxMind GeoLite2 when available; degrades to country_code=ZZ if missing. Private/loopback/link-local ranges return classification.service_type=PRIVATE_NETWORK.",
+        "tags": ["IP"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IpRequest" }, "examples": { "public_v4": { "summary": "Public IPv4 (Google DNS)", "value": { "ip": "8.8.8.8" } }, "rfc1918": { "summary": "Private IPv4", "value": { "ip": "192.168.1.1" } } } } } },
+        "responses": {
+          "200": { "description": "IP classified", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } },
+          "400": { "$ref": "#/components/responses/ValidationFailed" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "402": { "$ref": "#/components/responses/InsufficientCredits" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/phone-spam": {
+      "post": {
+        "operationId": "check_phone_spam",
+        "summary": "Spam-risk score for a phone number",
+        "description": "Heuristic-only scoring using digit-entropy + line-type signals. data_sources will include 'heuristic-only' — surface this to the end-user; the score is not derived from a community-report database.",
+        "tags": ["Phone"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PhoneRequest" } } } },
+        "responses": {
+          "200": { "description": "Spam risk scored", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } },
+          "400": { "$ref": "#/components/responses/ValidationFailed" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "402": { "$ref": "#/components/responses/InsufficientCredits" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/phone-scrub": {
+      "post": {
+        "operationId": "scrub_phone",
+        "summary": "Combined format + spam scrub",
+        "description": "Reports TCPA-eligibility based on format + spam heuristics. dnc_status is always UNKNOWN (no FCC feed wired).",
+        "tags": ["Phone"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PhoneRequest" } } } },
+        "responses": { "200": { "description": "Phone scrubbed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } }, "400": { "$ref": "#/components/responses/ValidationFailed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "402": { "$ref": "#/components/responses/InsufficientCredits" }, "429": { "$ref": "#/components/responses/RateLimited" } }
+      }
+    },
+    "/hlr-lookup": {
+      "post": {
+        "operationId": "hlr_lookup",
+        "summary": "Format-only HLR-style reachability check",
+        "description": "verification_method is always 'format-only' — no carrier SS7/HLR API is wired. is_reachable=true for valid mobile lines, false otherwise.",
+        "tags": ["Phone"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PhoneRequest" } } } },
+        "responses": { "200": { "description": "Reachability assessed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } }, "400": { "$ref": "#/components/responses/ValidationFailed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "402": { "$ref": "#/components/responses/InsufficientCredits" }, "429": { "$ref": "#/components/responses/RateLimited" } }
+      }
+    },
+    "/mnp-lookup": {
+      "post": {
+        "operationId": "mnp_lookup",
+        "summary": "Mobile number portability metadata",
+        "description": "porting_status is always UNKNOWN until a carrier feed is wired. Returns country + line-type + E.164 form.",
+        "tags": ["Phone"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PhoneRequest" } } } },
+        "responses": { "200": { "description": "MNP metadata returned", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } }, "400": { "$ref": "#/components/responses/ValidationFailed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "402": { "$ref": "#/components/responses/InsufficientCredits" }, "429": { "$ref": "#/components/responses/RateLimited" } }
+      }
+    },
+    "/nt-lookup": {
+      "post": {
+        "operationId": "nt_lookup",
+        "summary": "Number-type classification (mobile / landline / VoIP / toll-free / premium-rate)",
+        "description": "Pure libphonenumber lookup. classification.line_type is the canonical value.",
+        "tags": ["Phone"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PhoneRequest" } } } },
+        "responses": { "200": { "description": "Number type classified", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } }, "400": { "$ref": "#/components/responses/ValidationFailed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "402": { "$ref": "#/components/responses/InsufficientCredits" }, "429": { "$ref": "#/components/responses/RateLimited" } }
+      }
+    },
+    "/reverse-ip-append": {
+      "post": {
+        "operationId": "reverse_ip_append",
+        "summary": "IP -> contact placeholder",
+        "description": "Returns IP geolocation + an empty contacts block with a note explaining no reverse-IP data source is wired. Success-based billing: cost=0 on no-contact (the normal case).",
+        "tags": ["IP", "Skip-trace"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IpRequest" } } } },
+        "responses": { "200": { "description": "IP intel + empty contacts", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } }, "400": { "$ref": "#/components/responses/ValidationFailed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "402": { "$ref": "#/components/responses/InsufficientCredits" }, "429": { "$ref": "#/components/responses/RateLimited" } }
+      }
+    },
+    "/reverse-phone-lookup": {
+      "post": {
+        "operationId": "reverse_phone_lookup",
+        "summary": "Phone -> contact metadata",
+        "description": "Stub: returns no-match with cost=0 until a CNAM / people-search feed is wired.",
+        "tags": ["Phone", "Skip-trace"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PhoneRequest" } } } },
+        "responses": { "200": { "description": "Phone metadata + empty contact", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } }, "400": { "$ref": "#/components/responses/ValidationFailed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "402": { "$ref": "#/components/responses/InsufficientCredits" }, "429": { "$ref": "#/components/responses/RateLimited" } }
+      }
+    },
+    "/reverse-email-append": {
+      "post": {
+        "operationId": "reverse_email_append",
+        "summary": "Email -> derived name from local-part",
+        "description": "If the local-part looks like 'first.last', derives first_name + last_name. Cost 1 on derivation, 0 on no-match.",
+        "tags": ["Email", "Skip-trace"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EmailRequest" } } } },
+        "responses": { "200": { "description": "Possibly derived contact", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } }, "400": { "$ref": "#/components/responses/ValidationFailed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "402": { "$ref": "#/components/responses/InsufficientCredits" }, "429": { "$ref": "#/components/responses/RateLimited" } }
+      }
+    },
+    "/phone-append": {
+      "post": {
+        "operationId": "phone_append",
+        "summary": "Name + address -> phone (stub)",
+        "description": "Skip-trace; requires a data broker not wired here. Stub returns no-match with cost=0.",
+        "tags": ["Skip-trace"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NameAddrRequest" } } } },
+        "responses": { "200": { "description": "Stub no-match", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } }, "400": { "$ref": "#/components/responses/ValidationFailed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "402": { "$ref": "#/components/responses/InsufficientCredits" }, "429": { "$ref": "#/components/responses/RateLimited" } }
+      }
+    },
+    "/email-append": {
+      "post": {
+        "operationId": "email_append",
+        "summary": "Name + address -> email (stub)",
+        "description": "Skip-trace; stub returns no-match with cost=0.",
+        "tags": ["Skip-trace"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NameAddrRequest" } } } },
+        "responses": { "200": { "description": "Stub no-match", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } }, "400": { "$ref": "#/components/responses/ValidationFailed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "402": { "$ref": "#/components/responses/InsufficientCredits" }, "429": { "$ref": "#/components/responses/RateLimited" } }
+      }
+    },
+    "/mobile-finder": {
+      "post": {
+        "operationId": "mobile_finder",
+        "summary": "Profile or email -> mobile number (stub)",
+        "description": "Requires at least one of profile_url, work_email, personal_email. Returns no-match with cost=0 until a B2B people-database is wired.",
+        "tags": ["Skip-trace"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MobileFinderRequest" } } } },
+        "responses": { "200": { "description": "Stub no-match", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } }, "400": { "$ref": "#/components/responses/ValidationFailed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "402": { "$ref": "#/components/responses/InsufficientCredits" }, "429": { "$ref": "#/components/responses/RateLimited" } }
+      }
+    },
+    "/email-enrichment": {
+      "post": {
+        "operationId": "enrich_email",
+        "summary": "Predict a work email from name + company domain",
+        "description": "Tries common patterns (first.last, firstlast, f.last, ...) and verifies MX is present. Returns predicted email + alternates. Cost 1 on prediction, 0 on no-MX. Result is a prediction, NOT a verified mailbox — pass through /email to confirm deliverability.",
+        "tags": ["Email"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EmailEnrichmentRequest" } } } },
+        "responses": { "200": { "description": "Email predicted or no-MX", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } }, "400": { "$ref": "#/components/responses/ValidationFailed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "402": { "$ref": "#/components/responses/InsufficientCredits" }, "429": { "$ref": "#/components/responses/RateLimited" } }
+      }
+    },
+    "/website-scraper": {
+      "post": {
+        "operationId": "scrape_website",
+        "summary": "URL -> normalized Markdown + meta",
+        "description": "Live HTTPS fetch (10s timeout, 2 MB cap). Strips scripts/styles. Returns title, meta, og:* tags, canonical, headings, body (capped 50k chars). No JS rendering — single-page-apps that require JS won't yield useful content. Cost 1 on success, 0 on fetch failure.",
+        "tags": ["Web"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UrlRequest" } } } },
+        "responses": { "200": { "description": "Page scraped or fetch failed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } }, "400": { "$ref": "#/components/responses/ValidationFailed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "402": { "$ref": "#/components/responses/InsufficientCredits" }, "429": { "$ref": "#/components/responses/RateLimited" } }
+      }
+    },
+    "/website-contacts-scraper": {
+      "post": {
+        "operationId": "extract_contacts",
+        "summary": "Domain -> extracted emails + phones + social profiles",
+        "description": "Fetches https://{domain}, /contact, /about and regex-extracts contact info. Cost 1 on at-least-one match, 0 on no-match (success-based billing).",
+        "tags": ["Web"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DomainRequest" } } } },
+        "responses": { "200": { "description": "Contacts extracted or empty", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } }, "400": { "$ref": "#/components/responses/ValidationFailed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "402": { "$ref": "#/components/responses/InsufficientCredits" }, "429": { "$ref": "#/components/responses/RateLimited" } }
+      }
+    },
+    "/domain-seo-intelligence": {
+      "post": {
+        "operationId": "domain_seo_intelligence",
+        "summary": "Domain DNS + HTTP infrastructure probe",
+        "description": "Reads NS/A/MX/TXT DNS records + HTTPS probe (status, server header, CDN hint, page title). seo_authority block (DA, backlinks, traffic) is always null — Moz/Ahrefs/Majestic require paid integration. Cost 1.",
+        "tags": ["Web"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DomainRequest" } } } },
+        "responses": { "200": { "description": "Infra probe complete", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } }, "400": { "$ref": "#/components/responses/ValidationFailed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "402": { "$ref": "#/components/responses/InsufficientCredits" }, "429": { "$ref": "#/components/responses/RateLimited" } }
+      }
+    },
+    "/search-intent-lookup": {
+      "post": {
+        "operationId": "search_intent_lookup",
+        "summary": "Query -> search intent classification",
+        "description": "Heuristic classifier (INFORMATIONAL / TRANSACTIONAL / LOCAL / NAVIGATIONAL / COMMERCIAL_INVESTIGATION). SERP arrays empty — no SERP provider wired. Cost 0.",
+        "tags": ["Web"],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/QueryRequest" } } } },
+        "responses": { "200": { "description": "Intent classified", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } } }, "400": { "$ref": "#/components/responses/ValidationFailed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "402": { "$ref": "#/components/responses/InsufficientCredits" }, "429": { "$ref": "#/components/responses/RateLimited" } }
+      }
+    },
+    "/account": {
+      "get": {
+        "operationId": "lookup_account",
+        "summary": "Organization + plan + credit balance",
+        "description": "Returns the org linked to the API key, plan name, included credits, and current remaining credits.",
+        "tags": ["Account"],
+        "responses": {
+          "200": { "description": "Account snapshot", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AccountResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "lk_<48-hex>",
+        "description": "API key. Generate with `bun run seed:key`."
+      }
+    },
+    "schemas": {
+      "PhoneRequest": {
+        "type": "object",
+        "required": ["phone_number"],
+        "properties": {
+          "phone_number": { "type": "string", "minLength": 1, "maxLength": 32, "description": "Phone number in E.164 (e.g. +14155552671) or local format.", "examples": ["+14155552671", "+447911123456"] },
+          "bypass_cache": { "type": "boolean", "description": "Skip the 7-day server cache and force a fresh lookup.", "default": false }
+        },
+        "additionalProperties": false
+      },
+      "EmailRequest": {
+        "type": "object",
+        "required": ["email"],
+        "properties": {
+          "email": { "type": "string", "format": "email", "minLength": 1, "maxLength": 254, "description": "Email address to validate.", "examples": ["alice@example.com"] },
+          "bypass_cache": { "type": "boolean", "default": false }
+        },
+        "additionalProperties": false
+      },
+      "IpRequest": {
+        "type": "object",
+        "required": ["ip"],
+        "properties": {
+          "ip": { "type": "string", "minLength": 1, "maxLength": 64, "description": "IPv4 or IPv6 address.", "examples": ["8.8.8.8", "2001:4860:4860::8888"] },
+          "bypass_cache": { "type": "boolean", "default": false }
+        },
+        "additionalProperties": false
+      },
+      "UrlRequest": {
+        "type": "object",
+        "required": ["url"],
+        "properties": {
+          "url": { "type": "string", "format": "uri", "maxLength": 2048, "description": "Absolute URL to fetch (http or https).", "examples": ["https://example.com"] },
+          "bypass_cache": { "type": "boolean", "default": false }
+        },
+        "additionalProperties": false
+      },
+      "DomainRequest": {
+        "type": "object",
+        "required": ["domain"],
+        "properties": {
+          "domain": { "type": "string", "minLength": 3, "maxLength": 253, "description": "Bare domain name (no scheme, no path).", "examples": ["example.com"] },
+          "bypass_cache": { "type": "boolean", "default": false }
+        },
+        "additionalProperties": false
+      },
+      "QueryRequest": {
+        "type": "object",
+        "required": ["query"],
+        "properties": {
+          "query": { "type": "string", "minLength": 1, "maxLength": 512, "description": "Search query." },
+          "location": { "type": "string", "maxLength": 128, "description": "Optional geographic location hint." },
+          "num_results": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Target number of results." },
+          "bypass_cache": { "type": "boolean", "default": false }
+        },
+        "additionalProperties": false
+      },
+      "NameAddrRequest": {
+        "type": "object",
+        "required": ["first_name", "last_name"],
+        "properties": {
+          "first_name": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "last_name": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "address": { "type": "string", "maxLength": 256 },
+          "city": { "type": "string", "maxLength": 64 },
+          "state": { "type": "string", "maxLength": 64 },
+          "zip": { "type": "string", "maxLength": 16 },
+          "bypass_cache": { "type": "boolean", "default": false }
+        },
+        "additionalProperties": false
+      },
+      "MobileFinderRequest": {
+        "type": "object",
+        "description": "At least one of profile_url, work_email, personal_email must be provided.",
+        "properties": {
+          "profile_url": { "type": "string", "format": "uri", "description": "Professional profile URL (LinkedIn, GitHub, etc.)." },
+          "work_email": { "type": "string", "format": "email" },
+          "personal_email": { "type": "string", "format": "email" },
+          "bypass_cache": { "type": "boolean", "default": false }
+        },
+        "additionalProperties": false
+      },
+      "EmailEnrichmentRequest": {
+        "type": "object",
+        "required": ["first_name", "last_name", "company_domain"],
+        "properties": {
+          "first_name": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "last_name": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "company_domain": { "type": "string", "minLength": 3, "maxLength": 253, "description": "Bare company domain (e.g. acme.com).", "examples": ["anthropic.com"] },
+          "bypass_cache": { "type": "boolean", "default": false }
+        },
+        "additionalProperties": false
+      },
+      "RequestMeta": {
+        "type": "object",
+        "required": ["id", "type", "timestamp", "processing_time_ms"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "type": { "type": "string", "description": "Endpoint identifier (phone, email, ip, etc.)." },
+          "input": { "type": "object", "description": "Echo of the parsed request body." },
+          "timestamp": { "type": "string", "format": "date-time" },
+          "processing_time_ms": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "Metadata": {
+        "type": "object",
+        "required": ["cache_hit", "api_version", "schema_version", "credits_used", "credits_remaining", "data_sources"],
+        "properties": {
+          "cache_hit": { "type": "boolean" },
+          "api_version": { "type": "string", "const": "1.0" },
+          "schema_version": { "type": "string", "const": "1.0" },
+          "credits_used": { "type": "integer", "minimum": 0, "description": "Credits charged for this call. 0 means cache-hit or success-based-billing no-match." },
+          "credits_remaining": { "type": "integer", "minimum": 0 },
+          "data_sources": { "type": "array", "items": { "type": "string" }, "description": "Names of data feeds consulted. 'heuristic-only' or [] means best-effort, not authoritative." },
+          "cached_at": { "type": "string", "format": "date-time", "description": "Present when cache_hit=true." }
+        }
+      },
+      "Recommendations": {
+        "type": "object",
+        "required": ["primary_action", "secondary_actions", "user_message", "business_rules"],
+        "properties": {
+          "primary_action": { "type": "string", "enum": ["APPROVE", "REVIEW", "BLOCK", "ENRICH", "RETRY"] },
+          "secondary_actions": { "type": "array", "items": { "type": "string" } },
+          "user_message": { "type": "string" },
+          "business_rules": { "type": "object" }
+        }
+      },
+      "RiskAssessment": {
+        "type": "object",
+        "required": ["risk_level", "risk_factors", "confidence_level"],
+        "properties": {
+          "risk_level": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+          "fraud_score": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "risk_factors": { "type": "array", "items": { "type": "string" } },
+          "confidence_level": { "type": "integer", "minimum": 0, "maximum": 100 }
+        }
+      },
+      "EnvelopeData": {
+        "type": "object",
+        "required": ["request", "insights", "classification", "metadata", "recommendations", "risk_assessment"],
+        "properties": {
+          "request": { "$ref": "#/components/schemas/RequestMeta" },
+          "insights": { "type": "object", "description": "Endpoint-specific signal bundle." },
+          "classification": { "type": "object", "description": "Endpoint-specific classification block." },
+          "metadata": { "$ref": "#/components/schemas/Metadata" },
+          "recommendations": { "$ref": "#/components/schemas/Recommendations" },
+          "risk_assessment": { "$ref": "#/components/schemas/RiskAssessment" }
+        }
+      },
+      "Envelope": {
+        "type": "object",
+        "required": ["success", "data"],
+        "properties": {
+          "success": { "type": "boolean", "const": true },
+          "data": { "$ref": "#/components/schemas/EnvelopeData" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["success", "error"],
+        "properties": {
+          "success": { "type": "boolean", "const": false },
+          "error": {
+            "type": "object",
+            "required": ["message", "code", "type"],
+            "properties": {
+              "message": { "type": "string" },
+              "code": { "type": "string", "enum": ["VALIDATION_FAILED", "MISSING_FIELD", "INVALID_INPUT", "UNAUTHORIZED", "INSUFFICIENT_CREDITS", "RATE_LIMITED", "INTERNAL_ERROR", "NOT_FOUND"] },
+              "type": { "type": "string", "enum": ["api_error", "authentication_error", "rate_limit_error", "server_error", "billing_error"] }
+            }
+          }
+        }
+      },
+      "AccountResponse": {
+        "type": "object",
+        "required": ["success", "data"],
+        "properties": {
+          "success": { "type": "boolean", "const": true },
+          "data": {
+            "type": "object",
+            "required": ["organization", "subscription", "api_keys"],
+            "properties": {
+              "organization": {
+                "type": "object",
+                "required": ["plan"],
+                "properties": {
+                  "id": { "type": "string", "nullable": true },
+                  "name": { "type": "string", "nullable": true },
+                  "plan": { "type": "string", "enum": ["trial", "starter", "growth", "professional", "enterprise"] }
+                }
+              },
+              "subscription": {
+                "type": "object",
+                "required": ["status", "credits_included", "credits_remaining"],
+                "properties": {
+                  "status": { "type": "string", "enum": ["trialing", "active", "past_due", "cancelled"] },
+                  "credits_included": { "type": "integer", "minimum": 0 },
+                  "credits_remaining": { "type": "integer", "minimum": 0 },
+                  "cycle_anchor": { "type": "string", "format": "date-time" },
+                  "plan_credit_limit": { "type": "integer", "minimum": 0 }
+                }
+              },
+              "api_keys": {
+                "type": "object",
+                "properties": { "active_count": { "type": "integer", "minimum": 0 } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "ValidationFailed": {
+        "description": "Input failed format-level validation. Do not retry the same input.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" },
+            "examples": {
+              "garbage_phone": { "summary": "Garbage phone input", "value": { "success": false, "error": { "message": "Phone number format is invalid", "code": "VALIDATION_FAILED", "type": "api_error" } } },
+              "missing_field": { "summary": "Missing required field", "value": { "success": false, "error": { "message": "Missing required field: phone_number", "code": "MISSING_FIELD", "type": "api_error" } } }
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing or invalid Bearer token.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "InsufficientCredits": {
+        "description": "Org's credit balance is 0. Top up or upgrade plan.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "RateLimited": {
+        "description": "Per-IP or per-key rate limit exceeded. Retry after X-RateLimit-Reset.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    }
+  }
+}

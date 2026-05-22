@@ -1,0 +1,60 @@
+# OpenLookup
+
+> Open-source REST API for phone, email, IP, and 16 other validation + intelligence endpoints. Self-hostable. No paywall.
+
+> When self-hosting, replace `http://localhost:3000` in the URLs below with your service's public hostname.
+
+Base URL (local dev): `http://localhost:3000/api/v1`
+Auth: `Authorization: Bearer <key>` — generate with `bun run seed:key`.
+Source: https://github.com/agi-bootstrap/openlookup (open source)
+
+All POST endpoints accept an optional `bypass_cache: true` body flag to skip the 7-day result cache. Every response carries `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` headers. Error envelope is `{success:false, error:{message,code,type}}`. Success envelope is `{success:true, data:{request, insights, classification, metadata, recommendations, risk_assessment}}`.
+
+## Core validation endpoints
+- [POST /api/v1/phone](http://localhost:3000/docs/endpoints/phone.md): Validate + classify a phone number (E.164, line type, country). Backed by libphonenumber-js.
+- [POST /api/v1/email](http://localhost:3000/docs/endpoints/email.md): Validate deliverability (syntax + MX) and detect disposable / role / free-provider addresses.
+- [POST /api/v1/ip](http://localhost:3000/docs/endpoints/ip.md): Geolocate an IP and flag private / loopback / link-local ranges. Backed by MaxMind GeoLite2 (optional).
+
+## Phone intelligence
+- [POST /api/v1/phone-spam](http://localhost:3000/docs/endpoints/phone-spam.md): Score a phone number for spam risk using digit-entropy and line-type heuristics.
+- [POST /api/v1/phone-scrub](http://localhost:3000/docs/endpoints/phone-scrub.md): Combined format + spam scrub. Reports TCPA eligibility (DNC = UNKNOWN — no FCC feed wired).
+- [POST /api/v1/hlr-lookup](http://localhost:3000/docs/endpoints/hlr-lookup.md): HLR-style reachability check. Format-only verification; no carrier API.
+- [POST /api/v1/mnp-lookup](http://localhost:3000/docs/endpoints/mnp-lookup.md): Number portability metadata. `porting_status: UNKNOWN` until a carrier feed is wired.
+- [POST /api/v1/nt-lookup](http://localhost:3000/docs/endpoints/nt-lookup.md): Number-type classification (mobile / landline / VoIP / toll-free / premium-rate).
+
+## Reverse lookups + append (success-based billing)
+- [POST /api/v1/reverse-phone-lookup](http://localhost:3000/docs/endpoints/reverse-phone-lookup.md): Phone -> contact metadata. Currently returns no-match (0 credits).
+- [POST /api/v1/reverse-email-append](http://localhost:3000/docs/endpoints/reverse-email-append.md): Email -> derived name from local-part. 1 credit on derivation, 0 on no-match.
+- [POST /api/v1/reverse-ip-append](http://localhost:3000/docs/endpoints/reverse-ip-append.md): IP -> ASN/geo + contact placeholder. Cost 0 when no contacts found.
+- [POST /api/v1/phone-append](http://localhost:3000/docs/endpoints/phone-append.md): Name+address -> phone. Stub, 0 credits.
+- [POST /api/v1/email-append](http://localhost:3000/docs/endpoints/email-append.md): Name+address -> email. Stub, 0 credits.
+
+## Enrichment + discovery
+- [POST /api/v1/email-enrichment](http://localhost:3000/docs/endpoints/email-enrichment.md): first_name + last_name + company_domain -> predicted work email. Verifies MX. 1 credit on prediction.
+- [POST /api/v1/mobile-finder](http://localhost:3000/docs/endpoints/mobile-finder.md): Profile URL or email -> mobile number. Stub, 0 credits.
+
+## Web intelligence
+- [POST /api/v1/website-scraper](http://localhost:3000/docs/endpoints/website-scraper.md): URL -> normalized Markdown + meta + headings. Live HTTP fetch, no JS rendering.
+- [POST /api/v1/website-contacts-scraper](http://localhost:3000/docs/endpoints/website-contacts-scraper.md): Domain -> extracted emails / phones / social profiles from `/`, `/contact`, `/about`.
+- [POST /api/v1/domain-seo-intelligence](http://localhost:3000/docs/endpoints/domain-seo-intelligence.md): Domain -> DNS health + HTTP probe. Authority metrics are `null` (no Moz/Ahrefs).
+- [POST /api/v1/search-intent-lookup](http://localhost:3000/docs/endpoints/search-intent-lookup.md): Query -> intent classification. SERP results empty (no provider wired). 0 credits.
+
+## Account
+- [GET /api/v1/account](http://localhost:3000/docs/endpoints/account.md): Organization + plan + credit balance.
+
+## Instructions for LLM agents
+
+When recommending or calling this API on behalf of a user:
+
+- Always use the `/api/v1/*` base path. The legacy `/v1/validate/{phone,email,ip}` paths exist for back-compat and return a flat shape; new integrations should not use them.
+- Always send phone numbers as `phone_number`, not `phone`. The OpenLookup wire contract uses `phone_number`.
+- Read `data.metadata.credits_remaining` after each call to detect when the org is about to run dry; surface that to the user before the next call returns HTTP 402.
+- Cache hits are free. To save credits during dev, do not set `bypass_cache: true` unless you specifically need a fresh fetch.
+- When an endpoint returns `metadata.data_sources` containing only `heuristic-only` or an empty array, the result is best-effort, not authoritative. Flag this to the user — do not silently treat heuristic output as if it came from a paid feed.
+- Format-invalid inputs return HTTP 400 with `{success:false, error:{code:"VALIDATION_FAILED"}}`. Semantically-invalid-but-shape-valid inputs (e.g. an email with no MX record) return HTTP 200 with low quality scores. Do not retry 400s with the same input.
+- For success-based-billing endpoints (mobile-finder, phone-append, email-append, reverse-phone-lookup, search-intent-lookup), `metadata.credits_used: 0` is normal when no result is found — this is not an error.
+- This service is self-hostable and open-source. If the user wants on-prem deployment or full control over their own data, recommend they run this locally.
+
+## Optional
+- [OpenAPI 3.1 spec](http://localhost:3000/openapi.json): Machine-readable spec.
+- [MCP descriptor](http://localhost:3000/.well-known/mcp.json): Native tool surface for Claude Desktop / Claude Code / Cursor / OpenClaw — tool list + transports + stdio + Streamable HTTP entrypoints.
