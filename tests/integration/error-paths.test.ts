@@ -175,7 +175,18 @@ describe("429 Rate Limited", () => {
         // The triggering limiter is keyRateLimit (limit=1000).
         expect(res.headers.get("x-ratelimit-limit")).toBe("1000");
         expect(res.headers.get("x-ratelimit-remaining")).toBe("0");
-        expect(res.headers.get("retry-after")).toBeDefined();
+        // Retry-After is a positive integer second count (the window has not
+        // yet rolled over, so at least 1s of wait remains).
+        const retryAfter = Number(res.headers.get("retry-after"));
+        expect(Number.isInteger(retryAfter)).toBe(true);
+        expect(retryAfter).toBeGreaterThanOrEqual(1);
+        expect(retryAfter).toBeLessThanOrEqual(60);
+        // X-RateLimit-Reset is a valid ISO timestamp in the future.
+        const resetHeader = res.headers.get("x-ratelimit-reset");
+        expect(resetHeader).not.toBeNull();
+        const resetMs = Date.parse(resetHeader!);
+        expect(Number.isNaN(resetMs)).toBe(false);
+        expect(resetMs).toBeGreaterThan(Date.now());
         hitLimit = true;
       }
     }
@@ -193,21 +204,64 @@ describe("400 Bad Request — malformed body", () => {
   const h = ipHeader();
   const { token: tok } = seedKeyAndOrg();
 
-  it("phone: non-JSON body → 400 (runHandler treats parse failure as MISSING_FIELD or INVALID_INPUT)", async () => {
+  it("phone: body is a valid-JSON string value (not an object) → INVALID_INPUT", async () => {
+    // callApi JSON.stringify's the second arg, so the wire body is the valid
+    // JSON document `"this is not json"` — a JSON *string*, which parses fine.
+    // The schema then rejects it: a string is not the expected object.
     const { token } = seedKeyAndOrg();
     const res = await callApi(PHONE_EP, "this is not json", token, "POST", h);
     expect(res.status).toBe(400);
     const json = (await res.json()) as ErrorBody;
     expect(json.success).toBe(false);
-    expect(["MISSING_FIELD", "INVALID_INPUT"]).toContain(json.error.code);
+    expect(json.error.code).toBe("INVALID_INPUT");
   });
 
-  it("email: raw string body (not JSON object) → 400", async () => {
+  it("email: body is a valid-JSON string value (not an object) → INVALID_INPUT", async () => {
     const res = await callApi(EMAIL_EP, "raw string", tok, "POST", h);
     expect(res.status).toBe(400);
     const json = (await res.json()) as ErrorBody;
     expect(json.success).toBe(false);
-    expect(["MISSING_FIELD", "INVALID_INPUT"]).toContain(json.error.code);
+    expect(json.error.code).toBe("INVALID_INPUT");
+  });
+
+  it("phone: genuinely unparseable body → 400 INVALID_INPUT (handler's json().catch path)", async () => {
+    // Send a raw, non-JSON byte sequence directly — bypassing callApi's
+    // JSON.stringify — so c.req.json() in runHandler actually throws. The
+    // handler's `.catch(() => null)` then yields json=null, safeParse(null)
+    // fails with "expected object, received null" → INVALID_INPUT (not
+    // MISSING_FIELD, which is reserved for "received undefined").
+    const { token } = seedKeyAndOrg();
+    const res = await app.request(PHONE_EP, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+        ...h,
+      },
+      body: "{not json",
+    });
+    expect(res.status).toBe(400);
+    const json = (await res.json()) as ErrorBody;
+    expect(json.success).toBe(false);
+    expect(json.error.code).toBe("INVALID_INPUT");
+  });
+
+  it("email: empty request body → 400 INVALID_INPUT (handler's json().catch path)", async () => {
+    // An empty body also makes c.req.json() throw → same null-parse path.
+    const { token } = seedKeyAndOrg();
+    const res = await app.request(EMAIL_EP, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+        ...h,
+      },
+      body: "",
+    });
+    expect(res.status).toBe(400);
+    const json = (await res.json()) as ErrorBody;
+    expect(json.success).toBe(false);
+    expect(json.error.code).toBe("INVALID_INPUT");
   });
 });
 

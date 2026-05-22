@@ -28,7 +28,7 @@ function nextPhone(): string {
 // Unique-per-test IPs (RFC5737 documentation range 203.0.113.x).
 let ipSeq = 1;
 function nextIp(): string {
-  return `203.0.113.${(ipSeq++).toString().padStart(0, "0")}`;
+  return `203.0.113.${ipSeq++}`;
 }
 
 interface SuccessBody {
