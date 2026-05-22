@@ -240,3 +240,75 @@ is produced for the bad line, and (b) the server keeps running and correctly
 handles the next valid request.
 
 No fix applied.
+
+---
+
+## Finding 4 — `result-cache`: prototype property names shadow LRU cache buckets
+
+- **Component:** `src/lib/result-cache.ts` — `const caches` declaration
+- **Severity:** High (runtime crash: `caches["constructor"].get is not a function`)
+- **Status:** Fixed
+
+### Symptom
+
+Calling `getCached("constructor", anyInput)` or `setCached("constructor", anyInput, entry)` crashes at runtime with:
+
+```
+TypeError: bucketFor(endpoint).get is not a function
+```
+
+Similarly for any other JavaScript `Object.prototype` property name:
+`"__proto__"`, `"toString"`, `"valueOf"`, `"hasOwnProperty"`, etc.
+
+In practice this only fires if a validator's `endpoint` name collides with a
+prototype key (none of the current named endpoints do), but it is a latent crash
+risk for future endpoints, third-party integrations, or tooling that iterates
+`caches` expecting only own-property keys.
+
+### Exposing test / counterexample
+
+`tests/property/cache-credits.property.test.ts` — property:
+`"different endpoints do not share cache buckets"`, fast-check seed 424242.
+
+Fast-check shrunk the failing case to:
+
+```
+Counterexample: [" ", "constructor", " "]
+```
+
+Meaning: ep1 = `" "`, ep2 = `"constructor"`, input = `" "`.
+
+With `const caches = {}`:
+- `caches["constructor"]` returns `Object.prototype.constructor` (a `Function`)
+  before any bucket has been created, because the plain object inherits from
+  `Object.prototype`.
+- `bucketFor("constructor")` checks `if (!caches["constructor"])` — but a
+  `Function` is truthy, so it skips bucket creation and returns the `Function`.
+- `.get()` is then called on the `Function`, which throws.
+
+### Root cause
+
+```ts
+// BEFORE (buggy):
+const caches: Record<string, LruCache<string, CachedEntry>> = {};
+```
+
+Plain `{}` inherits from `Object.prototype`, exposing `"constructor"`,
+`"toString"`, `"__proto__"`, etc. as pre-existing truthy values in the
+`caches` lookup.
+
+### Fix
+
+```ts
+// AFTER (fixed):
+const caches: Record<string, LruCache<string, CachedEntry>> = Object.create(null);
+```
+
+`Object.create(null)` produces a prototype-free object. No inherited keys
+exist, so only explicitly-set bucket entries are visible.
+
+### Commits
+
+Property test counterexample was the discovery signal; `Object.create(null)` is
+the fix. Both land together in:
+`test: property-based + fuzz suites (validators, envelope, cache/credits, HTTP boundary)`

@@ -15,7 +15,12 @@ import { LruCache } from "./lru-cache";
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_ENTRIES_PER_ENDPOINT = 10_000;
 
-const caches: Record<string, LruCache<string, CachedEntry>> = {};
+// Use Object.create(null) to prevent prototype property names ("constructor",
+// "toString", "__proto__", etc.) from masquerading as pre-existing cache
+// buckets. A plain `{}` would make `caches["constructor"]` return
+// Object.prototype.constructor (a Function) instead of undefined, causing
+// bucketFor() to return a non-LruCache and crash on `.get()`.
+const caches: Record<string, LruCache<string, CachedEntry>> = Object.create(null);
 
 export interface CachedEntry {
   /** ISO timestamp of when we stored this. */
