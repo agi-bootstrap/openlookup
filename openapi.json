@@ -317,14 +317,20 @@
       },
       "NameAddrRequest": {
         "type": "object",
-        "required": ["first_name", "last_name"],
+        "required": ["input"],
         "properties": {
-          "first_name": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "last_name": { "type": "string", "minLength": 1, "maxLength": 64 },
-          "address": { "type": "string", "maxLength": 256 },
-          "city": { "type": "string", "maxLength": 64 },
-          "state": { "type": "string", "maxLength": 64 },
-          "zip": { "type": "string", "maxLength": 16 },
+          "input": {
+            "type": "object",
+            "required": ["firstName", "lastName"],
+            "properties": {
+              "firstName": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "lastName": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "address": { "type": "string", "minLength": 1, "maxLength": 256 },
+              "city": { "type": "string", "maxLength": 64 },
+              "zip": { "type": "string", "maxLength": 16 }
+            },
+            "additionalProperties": false
+          },
           "bypass_cache": { "type": "boolean", "default": false }
         },
         "additionalProperties": false

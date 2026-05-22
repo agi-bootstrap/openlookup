@@ -167,26 +167,36 @@ apiV1Route.post("/reverse-email-append", async (c) =>
   }),
 );
 
-// ---- Append (skip-trace) -------------------------------------------------
+// ---- Append (skip-trace) — 1Lookup nested camelCase request schema -------
 
-const NameAddrReq = z
+const OneLookupAppendReq = z
   .object({
-    first_name: z.string().min(1).max(64),
-    last_name: z.string().min(1).max(64),
-    address: z.string().min(1).max(256).optional(),
-    city: z.string().max(64).optional(),
-    state: z.string().max(64).optional(),
-    zip: z.string().max(16).optional(),
+    input: z
+      .object({
+        firstName: z.string().min(1).max(64),
+        lastName: z.string().min(1).max(64),
+        address: z.string().min(1).max(256).optional(),
+        city: z.string().max(64).optional(),
+        zip: z.string().max(16).optional(),
+      })
+      .strict(),
   })
   .strict();
 
 apiV1Route.post("/phone-append", async (c) =>
   runHandler(c, {
     endpoint: "phone-append",
-    requestSchema: NameAddrReq,
+    requestSchema: OneLookupAppendReq,
     cacheKey: (p) =>
-      `${p.first_name}|${p.last_name}|${p.address ?? ""}|${p.zip ?? ""}`.toLowerCase(),
-    validate: (p) => phoneAppend(p),
+      `${p.input.firstName}|${p.input.lastName}|${p.input.address ?? ""}|${p.input.zip ?? ""}`.toLowerCase(),
+    validate: (p) =>
+      phoneAppend({
+        first_name: p.input.firstName,
+        last_name: p.input.lastName,
+        address: p.input.address,
+        city: p.input.city,
+        zip: p.input.zip,
+      }),
     oneLookupShape: shapeBuilders["phone-append"],
   }),
 );
@@ -194,10 +204,17 @@ apiV1Route.post("/phone-append", async (c) =>
 apiV1Route.post("/email-append", async (c) =>
   runHandler(c, {
     endpoint: "email-append",
-    requestSchema: NameAddrReq,
+    requestSchema: OneLookupAppendReq,
     cacheKey: (p) =>
-      `${p.first_name}|${p.last_name}|${p.address ?? ""}|${p.zip ?? ""}`.toLowerCase(),
-    validate: (p) => emailAppend(p),
+      `${p.input.firstName}|${p.input.lastName}|${p.input.address ?? ""}|${p.input.zip ?? ""}`.toLowerCase(),
+    validate: (p) =>
+      emailAppend({
+        first_name: p.input.firstName,
+        last_name: p.input.lastName,
+        address: p.input.address,
+        city: p.input.city,
+        zip: p.input.zip,
+      }),
     oneLookupShape: shapeBuilders["email-append"],
   }),
 );
