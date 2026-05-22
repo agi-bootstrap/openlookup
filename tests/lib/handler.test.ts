@@ -130,6 +130,7 @@ describe("runHandler — schema rejection", () => {
     expect(body.success).toBe(false);
     expect(body.error.code).toBe("INVALID_INPUT");
     expect(body.error.type).toBe("api_error");
+    expect(body.error.message).not.toBe(""); // must have a non-empty message
   });
 
   it("returns 400 INVALID_INPUT for malformed JSON that fails parsing", async () => {
@@ -149,10 +150,14 @@ describe("runHandler — schema rejection", () => {
     // {}, no `value` field
     const res = await post(app, "schema-reject", {});
     expect(res.status).toBe(400);
-    const body = (await res.json()) as { success: false; error: { code: string; message: string } };
+    const body = (await res.json()) as { success: false; error: { code: string; message: string; type: string } };
     expect(body.success).toBe(false);
     expect(body.error.code).toBe("MISSING_FIELD");
     expect(body.error.message).toMatch(/^Missing required field: value/);
+    expect(body.error.type).toBe("api_error");
+    // "body" fallback is only used when path is empty — for a named field,
+    // the path should contain the field name:
+    expect(body.error.message).not.toContain("Missing required field: body");
   });
 
   it("MISSING_FIELD message names the missing path correctly", async () => {
@@ -271,6 +276,8 @@ describe("runHandler — cache hit", () => {
     expect(validateCalled).toBe(1);
     // Balance unchanged after cache hit
     expect(currentBalance(orgId)).toBe(balanceAfterFirst);
+    // credits_remaining on cache hit reflects the actual org balance
+    expect(body2.data.metadata.credits_remaining).toBe(balanceAfterFirst);
   });
 });
 
@@ -340,10 +347,39 @@ describe("runHandler — insufficient credits", () => {
 
     const res = await post(app, "insufficient-test", { value: "broke-phone" }, token);
     expect(res.status).toBe(402);
-    const body = (await res.json()) as { success: false; error: { code: string; type: string } };
+    const body = (await res.json()) as { success: false; error: { code: string; type: string; message: string } };
     expect(body.success).toBe(false);
     expect(body.error.code).toBe("INSUFFICIENT_CREDITS");
     expect(body.error.type).toBe("billing_error");
+    expect(body.error.message).toBe("Insufficient credits");
+  });
+
+  it("charges credits when cost > 0 but NOT when cost == 0 (boundary)", async () => {
+    // A validator returning credits_cost=1 on a 1-credit org: should succeed
+    const { token: token1, orgId: orgId1 } = seedKeyAndOrg("trial", 1);
+    const spec1: HandlerSpec<{ value: string }, string> = {
+      endpoint: "phone",
+      requestSchema: simpleSchema,
+      cacheKey: (p) => p.value.toLowerCase(),
+      validate: async () => goodOutput({ credits_cost: 1 }),
+    };
+    const app1 = buildApp("cost-boundary-1", spec1);
+    const res1 = await post(app1, "cost-boundary-1", { value: "cost-1" }, token1);
+    expect(res1.status).toBe(200);
+    expect(currentBalance(orgId1)).toBe(0);
+
+    // A validator returning credits_cost=0 on a 0-credit org: should also succeed
+    const { token: token0, orgId: orgId0 } = seedKeyAndOrg("trial", 0);
+    const spec0: HandlerSpec<{ value: string }, string> = {
+      endpoint: "phone",
+      requestSchema: simpleSchema,
+      cacheKey: (p) => p.value.toLowerCase(),
+      validate: async () => goodOutput({ credits_cost: 0 }),
+    };
+    const app0 = buildApp("cost-boundary-0", spec0);
+    const res0 = await post(app0, "cost-boundary-0", { value: "cost-0" }, token0);
+    expect(res0.status).toBe(200); // cost=0, no deduction → OK even at 0 balance
+    expect(currentBalance(orgId0)).toBe(0); // still 0, nothing deducted
   });
 });
 
@@ -400,10 +436,11 @@ describe("runHandler — invalid validator result", () => {
 
     const res = await post(app, "invalid-result-test", { value: "garbage-phone" }, token);
     expect(res.status).toBe(400);
-    const body = (await res.json()) as { success: false; error: { code: string; message: string } };
+    const body = (await res.json()) as { success: false; error: { code: string; message: string; type: string } };
     expect(body.success).toBe(false);
     expect(body.error.code).toBe("VALIDATION_FAILED");
     expect(body.error.message).toBe("Phone number is not a real number");
+    expect(body.error.type).toBe("api_error");
 
     // No credit deducted
     expect(currentBalance(orgId)).toBe(balanceBefore);
@@ -451,10 +488,59 @@ describe("runHandler — validator throws", () => {
 
     const res = await post(app, "throws-test", { value: "boom-phone" }, token);
     expect(res.status).toBe(500);
-    const body = (await res.json()) as { success: false; error: { code: string; type: string } };
+    const body = (await res.json()) as { success: false; error: { code: string; type: string; message: string } };
     expect(body.success).toBe(false);
     expect(body.error.code).toBe("INTERNAL_ERROR");
     expect(body.error.type).toBe("server_error");
+    // message must be a non-empty string (kills the "" mutation)
+    expect(body.error.message).not.toBe("");
+    expect(typeof body.error.message).toBe("string");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 8b. Authorization header parsing — Bearer prefix required
+// ---------------------------------------------------------------------------
+
+describe("runHandler — Authorization header parsing", () => {
+  it("correctly extracts the key from Bearer token header (exact prefix match required)", async () => {
+    const { token, orgId } = seedKeyAndOrg("enterprise");
+    const balanceBefore = currentBalance(orgId);
+
+    const spec: HandlerSpec<{ value: string }, string> = {
+      endpoint: "phone",
+      requestSchema: simpleSchema,
+      cacheKey: (p) => p.value.toLowerCase(),
+      validate: async () => goodOutput({ insights: { authed: true } }),
+    };
+    const app = buildApp("bearer-prefix-test", spec);
+
+    // Valid "Bearer <token>" → org resolved → credits deducted
+    const res = await post(app, "bearer-prefix-test", { value: "test-bearer" }, token);
+    expect(res.status).toBe(200);
+    // Credits were deducted → org was resolved correctly from the correct Bearer slice
+    expect(currentBalance(orgId)).toBe(balanceBefore - 1);
+  });
+
+  it("treats missing Authorization as no-org key (credits_remaining=0, no deduction)", async () => {
+    const spec: HandlerSpec<{ value: string }, string> = {
+      endpoint: "phone",
+      requestSchema: simpleSchema,
+      cacheKey: (p) => p.value.toLowerCase(),
+      validate: async () => goodOutput(),
+    };
+    const app = buildApp("no-auth-test", spec);
+
+    // No Authorization header → getOrgForKey("") returns null → no deduction
+    const res = await app.request("/no-auth-test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ value: "unauthed-test" }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: { metadata: { credits_remaining: number; credits_used: number } } };
+    expect(body.data.metadata.credits_remaining).toBe(0);
+    expect(body.data.metadata.credits_used).toBe(0);
   });
 });
 

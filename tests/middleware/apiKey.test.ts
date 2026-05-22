@@ -6,9 +6,11 @@
 // ends up shared.
 
 import { describe, it, expect, beforeAll, beforeEach } from "bun:test";
+import { Hono } from "hono";
 import { getDb } from "../../src/lib/db";
 import {
   __apiKeyStmtForTests,
+  apiKeyMiddleware,
   flushKeyCache,
   hashApiKey,
   isValidApiKey,
@@ -90,6 +92,67 @@ describe("isValidApiKey", () => {
     expect(row).toBeNull();
     const hashed = db.query("SELECT key FROM api_keys WHERE key = ?").get(hashApiKey(ACTIVE_KEY));
     expect(hashed).not.toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// apiKeyMiddleware — end-to-end middleware behavior
+// ---------------------------------------------------------------------------
+
+describe("apiKeyMiddleware — middleware end-to-end", () => {
+  // Build a Hono app with the real apiKeyMiddleware
+  const app = new Hono();
+  app.use("*", apiKeyMiddleware);
+  app.get("/", (c) => c.json({ authed: true, keyHash: c.get("keyHash") }, 200));
+
+  it("returns 401 when no Authorization header is present", async () => {
+    const res = await app.request("/");
+    expect(res.status).toBe(401);
+    const body = (await res.json()) as { success: boolean; error: { code: string; type: string; message: string } };
+    expect(body.success).toBe(false);
+    expect(body.error.code).toBe("UNAUTHORIZED");
+    expect(body.error.type).toBe("authentication_error");
+    expect(body.error.message).toBe("Invalid or missing API key");
+  });
+
+  it("returns 401 when Authorization has wrong format (no Bearer prefix)", async () => {
+    const res = await app.request("/", { headers: { Authorization: "Token abc123" } });
+    expect(res.status).toBe(401);
+    const body = (await res.json()) as { success: boolean; error: { code: string } };
+    expect(body.success).toBe(false);
+    expect(body.error.code).toBe("UNAUTHORIZED");
+  });
+
+  it("returns 401 for a well-formatted but unknown key", async () => {
+    const unknownKey = `lk_${"e".repeat(48)}`;
+    const res = await app.request("/", { headers: { Authorization: `Bearer ${unknownKey}` } });
+    expect(res.status).toBe(401);
+    const body = (await res.json()) as { success: boolean; error: { code: string; type: string } };
+    expect(body.success).toBe(false);
+    expect(body.error.code).toBe("UNAUTHORIZED");
+    expect(body.error.type).toBe("authentication_error");
+  });
+
+  it("returns 200 for a valid active key and sets keyHash in context", async () => {
+    const res = await app.request("/", { headers: { Authorization: `Bearer ${ACTIVE_KEY}` } });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { authed: boolean; keyHash: string };
+    expect(body.authed).toBe(true);
+    // keyHash must be the sha256 hex hash of the key
+    expect(body.keyHash).toBe(hashApiKey(ACTIVE_KEY));
+  });
+
+  it("returns 401 for a revoked key", async () => {
+    const res = await app.request("/", { headers: { Authorization: `Bearer ${REVOKED_KEY}` } });
+    expect(res.status).toBe(401);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("UNAUTHORIZED");
+  });
+
+  it("401 body has success=false not success=true", async () => {
+    const res = await app.request("/");
+    const body = (await res.json()) as { success: boolean };
+    expect(body.success).toBe(false);
   });
 });
 

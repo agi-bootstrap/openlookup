@@ -10,6 +10,7 @@ import {
   currentBalance,
   getOrgForKeyHash,
   getOrgForKey,
+  getPlanDefault,
 } from "../../src/lib/credits";
 import { hashApiKey } from "../../src/middleware/apiKey";
 
@@ -43,6 +44,24 @@ describe("credits ledger", () => {
     const r = deduct(orgId, 0);
     expect(r.ok).toBe(true);
     expect(r.remaining).toBe(120);
+    // Balance must NOT change for zero-cost deduction
+    expect(currentBalance(orgId)).toBe(120);
+  });
+
+  it("amount=-1 (negative) deduct is a no-op success (amount <= 0 boundary)", () => {
+    const before = currentBalance(orgId);
+    const r = deduct(orgId, -1);
+    expect(r.ok).toBe(true);
+    expect(r.remaining).toBe(before);
+    expect(currentBalance(orgId)).toBe(before);
+  });
+
+  it("amount=1 does deduct (boundary: exactly 1 is not <=0)", () => {
+    const before = currentBalance(orgId);
+    const r = deduct(orgId, 1);
+    expect(r.ok).toBe(true);
+    expect(r.remaining).toBe(before - 1);
+    expect(currentBalance(orgId)).toBe(before - 1);
   });
 
   it("links a key hash to an org and resolves it back", () => {
@@ -77,5 +96,46 @@ describe("credits ledger", () => {
   it("explicit included value overrides plan default", () => {
     const id = createOrg("starter", 99_999);
     expect(currentBalance(id)).toBe(99_999);
+  });
+
+  it("professional plan defaults to 250,000", () => {
+    const id = createOrg("professional");
+    expect(currentBalance(id)).toBe(250_000);
+  });
+
+  it("enterprise plan defaults to 1,000,000", () => {
+    const id = createOrg("enterprise");
+    expect(currentBalance(id)).toBe(1_000_000);
+  });
+
+  it("unknown plan defaults to 100", () => {
+    const id = createOrg("nonexistent-plan");
+    expect(currentBalance(id)).toBe(100);
+  });
+});
+
+describe("getPlanDefault", () => {
+  it("returns 20,000 for starter", () => {
+    expect(getPlanDefault("starter")).toBe(20_000);
+  });
+
+  it("returns 85,000 for growth", () => {
+    expect(getPlanDefault("growth")).toBe(85_000);
+  });
+
+  it("returns 250,000 for professional", () => {
+    expect(getPlanDefault("professional")).toBe(250_000);
+  });
+
+  it("returns 1,000,000 for enterprise", () => {
+    expect(getPlanDefault("enterprise")).toBe(1_000_000);
+  });
+
+  it("returns 100 for trial", () => {
+    expect(getPlanDefault("trial")).toBe(100);
+  });
+
+  it("returns 100 (not 0 or undefined) for unknown plan (fallback)", () => {
+    expect(getPlanDefault("unknown-plan")).toBe(100);
   });
 });
