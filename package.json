@@ -1,0 +1,43 @@
+{
+  "name": "openlookup",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "seed:key": "bun run scripts/seed-key.ts",
+    "dev": "bun --watch src/server.ts",
+    "start": "NODE_ENV=production bun src/server.ts",
+    "test": "bun test tests/validators tests/middleware tests/routes tests/lib",
+    "test:integration": "bun test tests/integration",
+    "test:all": "bun test tests/server.test.ts tests/validators tests/middleware tests/routes tests/lib tests/integration tests/mcp",
+    "lint:openapi": "bun run scripts/lint-openapi.ts",
+    "e2e": "playwright test -c e2e/playwright.config.ts",
+    "web:install": "cd web && bun install",
+    "web:dev": "cd web && bun run dev",
+    "web:build": "cd web && bun run build",
+    "web:test": "cd web && bun run test",
+    "dev:all": "concurrently \"bun --watch src/server.ts\" \"cd web && bun run dev\"",
+    "build": "bun run web:build",
+    "prestart": "bun run web:build"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.60.0",
+    "@stoplight/spectral-cli": "^6.16.0",
+    "@types/bun": "^1.3.14",
+    "concurrently": "^9.0.1"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@types/bcryptjs": "^2.4.6",
+    "bcryptjs": "^2.4.3",
+    "disposable-email-domains": "1.0.62",
+    "hono": "^4.12.21",
+    "ipaddr.js": "^2.4.0",
+    "libphonenumber-js": "^1.13.2",
+    "maxmind": "^5.0.6",
+    "zod": "^4.4.3"
+  }
+}

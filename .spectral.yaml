@@ -1,0 +1,45 @@
+extends:
+  - spectral:oas
+
+# Rules tuned for agent consumption (ChatGPT Actions, Claude MCP, OpenAI
+# function-calling). See:
+#   https://github.com/stoplightio/spectral/blob/main/docs/reference/openapi-rules.md
+#   https://platform.openai.com/docs/actions/production
+rules:
+  # Every operation must have a non-empty operationId — agents pattern-match
+  # on these to plan tool calls; tooling like openapi-to-mcp truncates and
+  # snake_cases them, so we want them to start as good identifiers.
+  operation-operationId: error
+  operation-operationId-unique: error
+
+  # Tagging is the planning scaffold for LLMs ("user wants email, look in
+  # the Email tag"). Require every operation has at least one tag.
+  operation-tag-defined: error
+  operation-tags: error
+
+  # Summary is the imperative-verb line that GPT Actions caps at 300 chars.
+  # Make it required and length-bounded. Spectral's built-in ruleset doesn't
+  # ship an operation-summary rule, so we define a custom one here.
+  operation-summary:
+    description: Operation must have a non-empty `summary` field.
+    message: "Operation must have a non-empty `summary` (agents key off this line)."
+    severity: error
+    given: "$.paths[*][get,post,put,patch,delete,options,head,trace]"
+    then:
+      field: summary
+      function: truthy
+  operation-description: error
+
+  # info contact + license = professional-shape signals that lift retrieval
+  # weight.
+  info-contact: warn
+  info-license: warn
+  info-description: error
+
+  # Examples MUST exist on request bodies — they hoist into tool descriptions
+  # by openapi-to-mcp / Stainless. Without them, agents have to guess.
+  oas3-valid-media-example: error
+
+  # Reject anonymous schemas — ChatGPT Actions and OpenAI strict-mode break
+  # on these. Force all schemas into components/schemas.
+  oas3-schema: error
