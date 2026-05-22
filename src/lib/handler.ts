@@ -9,6 +9,9 @@ import {
 } from "./envelope";
 import { getCached, setCached } from "./result-cache";
 import { deduct, getOrgForKey } from "./credits";
+import { mergeOneLookupShape } from "../onelookup/merge";
+import { getVendorAdapter } from "../onelookup/vendor";
+import type { ShapeBuilder } from "../onelookup/types";
 
 /**
  * Output of a validator: everything an envelope needs except request metadata.
@@ -59,6 +62,12 @@ export interface HandlerSpec<I, NormI extends string> {
   validate: (parsed: I) => Promise<ValidatorOutput> | ValidatorOutput;
   /** Default credit cost when validator doesn't override. */
   defaultCost?: number;
+  /**
+   * Optional 1Lookup-compatibility shape builder. When set, runHandler invokes
+   * it after the native validator and merges its 1Lookup-shaped blocks onto the
+   * result before caching and enveloping.
+   */
+  oneLookupShape?: ShapeBuilder<I>;
 }
 
 /**
@@ -152,6 +161,17 @@ export async function runHandler<I, NormI extends string>(
       ),
       400,
     );
+  }
+
+  // 1Lookup-compatibility layer: merge endpoint-specific 1Lookup-shaped blocks
+  // onto the native validator output before it is cached and enveloped.
+  if (spec.oneLookupShape) {
+    const shape = await spec.oneLookupShape({
+      parsed: parsed.data,
+      native: result,
+      vendor: getVendorAdapter(),
+    });
+    result = mergeOneLookupShape(result, shape);
   }
 
   const cost = result.credits_cost ?? spec.defaultCost ?? 1;
