@@ -2,8 +2,7 @@
  * Build tests/fixtures/onelookup-shapes.json — the sanitized parity contract.
  *
  * Reads the newest live-capture report under docs/comparison/reports/ (which is
- * gitignored and contains real PII) and emits, per endpoint, the sorted set of
- * `data.*` field paths 1Lookup returned — PATHS ONLY, all values stripped. The
+ * gitignored and contains real PII) and emits, per endpoint, the sorted set of field paths within each response's `data` object 1Lookup returned — PATHS ONLY, all values stripped. The
  * emitted file is safe to commit and is what tests/integration/onelookup-
  * parity.test.ts asserts against.
  *
@@ -57,6 +56,7 @@ export function extractEndpointShapes(
     if (one.status !== 200) continue; // skip uncapturable (e.g. mobile-finder)
     const body = one.body as { data?: unknown } | null;
     if (!body || typeof body !== "object" || !("data" in body)) continue;
+    if (body.data === null || body.data === undefined) continue;
     const paths = [...flattenPaths(body.data)].filter((p) => !IGNORE.has(p));
     out[name] = paths.sort();
   }
