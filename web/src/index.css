@@ -38,6 +38,16 @@ html.ol-marketing ::selection {
   color: rgb(var(--fg));
 }
 
+/* One consistent, visible keyboard-focus indicator for every interactive
+   element — the UA default outline is near-invisible on the dark surface. */
+html.ol-marketing a:focus-visible,
+html.ol-marketing button:focus-visible,
+html.ol-marketing input:focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
 /* A faint grid texture for atmosphere — depth without glow or gradients. */
 .ol-grid-texture {
   background-image:

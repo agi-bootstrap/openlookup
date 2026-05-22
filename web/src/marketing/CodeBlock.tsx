@@ -39,7 +39,7 @@ export default function CodeBlock({
         <button
           type="button"
           onClick={copy}
-          className="-mr-2 inline-flex h-9 items-center gap-1.5 rounded px-2 font-mono text-xs text-fg-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="-mr-2 inline-flex h-11 items-center gap-1.5 rounded px-2.5 font-mono text-xs text-fg-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           {copied ? (
             <Check className="h-3.5 w-3.5 text-accent" aria-hidden />

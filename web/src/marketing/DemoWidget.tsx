@@ -123,7 +123,7 @@ export default function DemoWidget() {
               aria-pressed={t.id === tab}
               onClick={() => setTab(t.id)}
               className={cn(
-                "relative px-3 py-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                "relative px-4 py-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                 t.id === tab ? "text-fg" : "text-fg-faint hover:text-fg-muted",
               )}
             >
