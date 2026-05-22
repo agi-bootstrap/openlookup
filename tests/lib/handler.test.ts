@@ -489,9 +489,11 @@ describe("runHandler — no org for key", () => {
       data: { metadata: { credits_remaining: number; credits_used: number; cache_hit: boolean } };
     };
     expect(body.data.metadata.credits_remaining).toBe(0);
-    // credits_used still shows the cost even though no deduction occurred
-    // (the handler uses cost=1 by default; org-less keys skip deduction but still report cost)
-    // This is a characterization of the current behavior — see handler.ts line ~190
+    // credits_used is past-tense: it must reflect what was ACTUALLY deducted.
+    // A no-org key has no ledger and no deduction occurs, so the only correct
+    // value is 0 — reporting the nominal cost (1) would make a billing
+    // reconciliation consumer overcount.
+    expect(body.data.metadata.credits_used).toBe(0);
     expect(body.data.metadata.cache_hit).toBe(false);
   });
 });
