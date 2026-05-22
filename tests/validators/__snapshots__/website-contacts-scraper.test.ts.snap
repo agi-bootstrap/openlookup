@@ -1,0 +1,55 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: website-contacts-scraper — locks current behavior, may include bugs full output for domain with emails, phones, and socials (injected fixture) 1`] = `
+{
+  "classification": {
+    "contact_density": "LOW",
+    "scrape_status": "OK",
+  },
+  "credits_cost": 1,
+  "data_sources": [
+    "live_http_fetch",
+    "regex_extraction",
+  ],
+  "insights": {
+    "contacts": {
+      "emails": [
+        "hello@example.com",
+        "sales@example.com",
+      ],
+      "phones": [
+        "+1 (800) 555-1234",
+      ],
+      "social_profiles": [
+        {
+          "platform": "twitter",
+          "url": "https://twitter.com/exampleco",
+        },
+        {
+          "platform": "linkedin",
+          "url": "https://linkedin.com/company/example",
+        },
+        {
+          "platform": "github",
+          "url": "https://github.com/example-org",
+        },
+      ],
+    },
+    "domain": "example.com",
+    "pages_fetched": 3,
+    "pages_successful": 3,
+  },
+  "recommendations": {
+    "business_rules": {},
+    "primary_action": "APPROVE",
+    "secondary_actions": [],
+    "user_message": "Extracted 2 emails, 1 phones, 3 social profiles.",
+  },
+  "risk_assessment": {
+    "confidence_level": 80,
+    "fraud_score": 0,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;

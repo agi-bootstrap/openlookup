@@ -1,0 +1,73 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: search-intent-lookup — locks current behavior, may include bugs full output for a TRANSACTIONAL query with location and custom num_results 1`] = `
+{
+  "classification": {
+    "search_intent": "TRANSACTIONAL",
+    "serp_status": "NO_DATA",
+  },
+  "credits_cost": 0,
+  "data_sources": [],
+  "insights": {
+    "ads": [],
+    "knowledge_graph": null,
+    "location": "US",
+    "note": "No SERP provider wired (paid SERP API required)",
+    "organic_results": [],
+    "people_also_ask": [],
+    "provider": "none_wired",
+    "query": "buy cheap laptops",
+    "related_searches": [],
+    "requested_num": 5,
+    "total_results_estimate": null,
+  },
+  "recommendations": {
+    "business_rules": {},
+    "primary_action": "ENRICH",
+    "secondary_actions": [],
+    "user_message": "No SERP data available — wire a SERP provider for live results.",
+  },
+  "risk_assessment": {
+    "confidence_level": 100,
+    "fraud_score": 0,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;
+
+exports[`characterization: search-intent-lookup — locks current behavior, may include bugs full output for an UNKNOWN query with no opts 1`] = `
+{
+  "classification": {
+    "search_intent": "UNKNOWN",
+    "serp_status": "NO_DATA",
+  },
+  "credits_cost": 0,
+  "data_sources": [],
+  "insights": {
+    "ads": [],
+    "knowledge_graph": null,
+    "location": null,
+    "note": "No SERP provider wired (paid SERP API required)",
+    "organic_results": [],
+    "people_also_ask": [],
+    "provider": "none_wired",
+    "query": "blue widgets",
+    "related_searches": [],
+    "requested_num": 10,
+    "total_results_estimate": null,
+  },
+  "recommendations": {
+    "business_rules": {},
+    "primary_action": "ENRICH",
+    "secondary_actions": [],
+    "user_message": "No SERP data available — wire a SERP provider for live results.",
+  },
+  "risk_assessment": {
+    "confidence_level": 100,
+    "fraud_score": 0,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;

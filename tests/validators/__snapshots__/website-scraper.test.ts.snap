@@ -1,0 +1,72 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: website-scraper — locks current behavior, may include bugs full output for a successful scrape of the canonical fixture HTML 1`] = `
+{
+  "classification": {
+    "content_type": "text/html; charset=utf-8",
+    "scrape_status": "OK",
+  },
+  "data_sources": [
+    "live_http_fetch",
+  ],
+  "insights": {
+    "content": 
+"Test Page Title & More 
+
+- 
+
+# Main Heading One
+
+## Sub Heading Two
+
+### Third Level Three
+
+Hello world paragraph text.
+
+- Item A
+
+- Item B"
+,
+    "content_truncated": false,
+    "final_url": "https://example.com/",
+    "headings": [
+      {
+        "level": 1,
+        "text": "Main Heading One",
+      },
+      {
+        "level": 2,
+        "text": "Sub Heading Two",
+      },
+      {
+        "level": 3,
+        "text": "Third Level Three",
+      },
+    ],
+    "html_size_bytes": 663,
+    "meta": {
+      "canonical": "https://example.com/canonical",
+      "description": "A test page description.",
+      "og_description": "OG description text.",
+      "og_image": "https://example.com/img.png",
+      "og_title": "OG Title Here",
+    },
+    "status_code": 200,
+    "title": "Test Page Title & More",
+    "url": "https://example.com/",
+    "word_count": 28,
+  },
+  "recommendations": {
+    "business_rules": {},
+    "primary_action": "APPROVE",
+    "secondary_actions": [],
+    "user_message": "Scrape completed.",
+  },
+  "risk_assessment": {
+    "confidence_level": 90,
+    "fraud_score": 0,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;
