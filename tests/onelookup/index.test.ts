@@ -12,4 +12,17 @@ describe("shapeBuilders registry", () => {
       expect(typeof builder).toBe("function");
     }
   });
+
+  it("registers a builder for every parity-covered endpoint", () => {
+    const expected = [
+      "hlr-lookup", "mnp-lookup", "nt-lookup", "phone-scrub", "phone-spam",
+      "reverse-ip-append", "reverse-phone-lookup", "reverse-email-append",
+      "phone-append", "email-append", "email-enrichment", "website-scraper",
+      "website-contacts-scraper", "domain-seo-intelligence",
+      "search-intent-lookup", "mobile-finder",
+    ];
+    for (const ep of expected) {
+      expect(Object.keys(shapeBuilders)).toContain(ep);
+    }
+  });
 });

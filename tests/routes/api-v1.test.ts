@@ -231,6 +231,56 @@ describe("POST /api/v1/email-enrichment", () => {
   });
 });
 
+describe("POST /api/v1/phone-append (1Lookup request schema)", () => {
+  it("accepts the nested camelCase input body", async () => {
+    clearResultCache();
+    const res = await call("/api/v1/phone-append", {
+      input: { firstName: "Jane", lastName: "Smith", zip: "94102" },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      data: { insights: { append_result: { input_data: { first_name: string } } } };
+    };
+    expect(body.data.insights.append_result.input_data.first_name).toBe("Jane");
+  });
+
+  it("rejects a body missing input.firstName", async () => {
+    const res = await call("/api/v1/phone-append", { input: { lastName: "Smith" } });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("POST /api/v1/email-append (1Lookup request schema)", () => {
+  it("accepts the nested camelCase input body", async () => {
+    clearResultCache();
+    const res = await call("/api/v1/email-append", {
+      input: { firstName: "Jane", lastName: "Smith", zip: "94102" },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      data: { insights: { append_result: { input_data: { last_name: string } } } };
+    };
+    expect(body.data.insights.append_result.input_data.last_name).toBe("Smith");
+  });
+});
+
+describe("POST /api/v1/search-intent-lookup (1Lookup request schema)", () => {
+  it("accepts the `q` field", async () => {
+    clearResultCache();
+    const res = await call("/api/v1/search-intent-lookup", { q: "best phone validation api" });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      data: { classification: { query: string } };
+    };
+    expect(body.data.classification.query).toBe("best phone validation api");
+  });
+
+  it("rejects the legacy `query` field", async () => {
+    const res = await call("/api/v1/search-intent-lookup", { query: "x" });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe("GET /api/v1/account", () => {
   it("returns org + credit balance", async () => {
     const res = await call("/api/v1/account", undefined, "GET");

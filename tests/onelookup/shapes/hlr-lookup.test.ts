@@ -74,7 +74,7 @@ describe("hlrLookupShape — vendor result present", () => {
     const out = await hlrLookupShape({
       parsed: { phone_number: "+14155552671" },
       native,
-      vendor: { hlrLookup: async () => vendorResult },
+      vendor: Object.assign(new NullVendorAdapter(), { hlrLookup: async () => vendorResult }),
     });
     const hlr = (out.insights as Record<string, Record<string, unknown>>).hlr_result;
     expect(hlr.imsi).toBe("310150123456789");

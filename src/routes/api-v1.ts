@@ -22,6 +22,8 @@ import { websiteContactsScraper } from "../validators/website-contacts-scraper";
 import { domainSeoIntelligence } from "../validators/domain-seo-intelligence";
 import { searchIntentLookup } from "../validators/search-intent-lookup";
 import { getOrgForKey, currentBalance, getPlanDefault } from "../lib/credits";
+import { hashApiKey } from "../middleware/apiKey";
+import { getDb } from "../lib/db";
 import { shapeBuilders } from "../onelookup/index";
 
 export const apiV1Route = new Hono();
@@ -87,6 +89,7 @@ apiV1Route.post("/phone-spam", async (c) =>
     requestSchema: PhoneReq,
     cacheKey: (p) => p.phone_number.toLowerCase().trim(),
     validate: (p) => detectSpamHeuristics(p.phone_number),
+    oneLookupShape: shapeBuilders["phone-spam"],
   }),
 );
 
@@ -98,6 +101,7 @@ apiV1Route.post("/phone-scrub", async (c) =>
     requestSchema: PhoneReq,
     cacheKey: (p) => p.phone_number.toLowerCase().trim(),
     validate: (p) => scrubPhone(p.phone_number),
+    oneLookupShape: shapeBuilders["phone-scrub"],
   }),
 );
 
@@ -119,6 +123,7 @@ apiV1Route.post("/mnp-lookup", async (c) =>
     requestSchema: PhoneReq,
     cacheKey: (p) => p.phone_number.toLowerCase().trim(),
     validate: (p) => mnpLookup(p.phone_number),
+    oneLookupShape: shapeBuilders["mnp-lookup"],
   }),
 );
 
@@ -128,6 +133,7 @@ apiV1Route.post("/nt-lookup", async (c) =>
     requestSchema: PhoneReq,
     cacheKey: (p) => p.phone_number.toLowerCase().trim(),
     validate: (p) => ntLookup(p.phone_number),
+    oneLookupShape: shapeBuilders["nt-lookup"],
   }),
 );
 
@@ -139,6 +145,7 @@ apiV1Route.post("/reverse-ip-append", async (c) =>
     requestSchema: IpReq,
     cacheKey: (p) => p.ip.toLowerCase().trim(),
     validate: (p) => reverseIpAppend(p.ip),
+    oneLookupShape: shapeBuilders["reverse-ip-append"],
   }),
 );
 
@@ -148,6 +155,7 @@ apiV1Route.post("/reverse-phone-lookup", async (c) =>
     requestSchema: PhoneReq,
     cacheKey: (p) => p.phone_number.toLowerCase().trim(),
     validate: (p) => reversePhoneLookup(p.phone_number),
+    oneLookupShape: shapeBuilders["reverse-phone-lookup"],
   }),
 );
 
@@ -157,39 +165,59 @@ apiV1Route.post("/reverse-email-append", async (c) =>
     requestSchema: EmailReq,
     cacheKey: (p) => p.email.toLowerCase().trim(),
     validate: (p) => reverseEmailAppend(p.email),
+    oneLookupShape: shapeBuilders["reverse-email-append"],
   }),
 );
 
-// ---- Append (skip-trace) -------------------------------------------------
+// ---- Append (skip-trace) — 1Lookup nested camelCase request schema -------
 
-const NameAddrReq = z
+const OneLookupAppendReq = z
   .object({
-    first_name: z.string().min(1).max(64),
-    last_name: z.string().min(1).max(64),
-    address: z.string().min(1).max(256).optional(),
-    city: z.string().max(64).optional(),
-    state: z.string().max(64).optional(),
-    zip: z.string().max(16).optional(),
+    input: z
+      .object({
+        firstName: z.string().min(1).max(64),
+        lastName: z.string().min(1).max(64),
+        address: z.string().min(1).max(256).optional(),
+        city: z.string().max(64).optional(),
+        zip: z.string().max(16).optional(),
+      })
+      .strict(),
   })
   .strict();
 
 apiV1Route.post("/phone-append", async (c) =>
   runHandler(c, {
     endpoint: "phone-append",
-    requestSchema: NameAddrReq,
+    requestSchema: OneLookupAppendReq,
     cacheKey: (p) =>
-      `${p.first_name}|${p.last_name}|${p.address ?? ""}|${p.zip ?? ""}`.toLowerCase(),
-    validate: (p) => phoneAppend(p),
+      `${p.input.firstName}|${p.input.lastName}|${p.input.address ?? ""}|${p.input.zip ?? ""}`.toLowerCase(),
+    validate: (p) =>
+      phoneAppend({
+        first_name: p.input.firstName,
+        last_name: p.input.lastName,
+        address: p.input.address,
+        city: p.input.city,
+        zip: p.input.zip,
+      }),
+    oneLookupShape: shapeBuilders["phone-append"],
   }),
 );
 
 apiV1Route.post("/email-append", async (c) =>
   runHandler(c, {
     endpoint: "email-append",
-    requestSchema: NameAddrReq,
+    requestSchema: OneLookupAppendReq,
     cacheKey: (p) =>
-      `${p.first_name}|${p.last_name}|${p.address ?? ""}|${p.zip ?? ""}`.toLowerCase(),
-    validate: (p) => emailAppend(p),
+      `${p.input.firstName}|${p.input.lastName}|${p.input.address ?? ""}|${p.input.zip ?? ""}`.toLowerCase(),
+    validate: (p) =>
+      emailAppend({
+        first_name: p.input.firstName,
+        last_name: p.input.lastName,
+        address: p.input.address,
+        city: p.input.city,
+        zip: p.input.zip,
+      }),
+    oneLookupShape: shapeBuilders["email-append"],
   }),
 );
 
@@ -214,6 +242,7 @@ apiV1Route.post("/mobile-finder", async (c) =>
     cacheKey: (p) =>
       `${p.profile_url ?? ""}|${p.work_email ?? ""}|${p.personal_email ?? ""}`.toLowerCase(),
     validate: (p) => mobileFinder(p),
+    oneLookupShape: shapeBuilders["mobile-finder"],
   }),
 );
 
@@ -233,6 +262,7 @@ apiV1Route.post("/email-enrichment", async (c) =>
     requestSchema: EmailEnrichReq,
     cacheKey: (p) => `${p.first_name}|${p.last_name}|${p.company_domain}`.toLowerCase(),
     validate: (p) => emailEnrichment(p),
+    oneLookupShape: shapeBuilders["email-enrichment"],
   }),
 );
 
@@ -242,7 +272,7 @@ const UrlReq = z.object({ url: z.string().url().max(2048) }).strict();
 const DomainReq = z.object({ domain: z.string().min(3).max(253) }).strict();
 const QueryReq = z
   .object({
-    query: z.string().min(1).max(512),
+    q: z.string().min(1).max(512),
     location: z.string().max(128).optional(),
     num_results: z.coerce.number().int().min(1).max(50).optional(),
   })
@@ -254,6 +284,7 @@ apiV1Route.post("/website-scraper", async (c) =>
     requestSchema: UrlReq,
     cacheKey: (p) => p.url.toLowerCase().trim(),
     validate: (p) => websiteScraper(p.url),
+    oneLookupShape: shapeBuilders["website-scraper"],
   }),
 );
 
@@ -263,6 +294,7 @@ apiV1Route.post("/website-contacts-scraper", async (c) =>
     requestSchema: DomainReq,
     cacheKey: (p) => p.domain.toLowerCase().trim(),
     validate: (p) => websiteContactsScraper(p.domain),
+    oneLookupShape: shapeBuilders["website-contacts-scraper"],
   }),
 );
 
@@ -272,6 +304,7 @@ apiV1Route.post("/domain-seo-intelligence", async (c) =>
     requestSchema: DomainReq,
     cacheKey: (p) => p.domain.toLowerCase().trim(),
     validate: (p) => domainSeoIntelligence(p.domain),
+    oneLookupShape: shapeBuilders["domain-seo-intelligence"],
   }),
 );
 
@@ -280,9 +313,10 @@ apiV1Route.post("/search-intent-lookup", async (c) =>
     endpoint: "search-intent-lookup",
     requestSchema: QueryReq,
     cacheKey: (p) =>
-      `${p.query}|${p.location ?? ""}|${p.num_results ?? 10}`.toLowerCase(),
+      `${p.q}|${p.location ?? ""}|${p.num_results ?? 10}`.toLowerCase(),
     validate: (p) =>
-      searchIntentLookup(p.query, { location: p.location, num_results: p.num_results }),
+      searchIntentLookup(p.q, { location: p.location, num_results: p.num_results }),
+    oneLookupShape: shapeBuilders["search-intent-lookup"],
   }),
 );
 
@@ -292,30 +326,117 @@ apiV1Route.get("/account", (c) => {
   const auth = c.req.header("Authorization") ?? "";
   const plaintext = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   const org = getOrgForKey(plaintext);
+  const keyHash = plaintext ? hashApiKey(plaintext) : null;
+
   if (!org) {
     // Auth middleware already ran (so the key is valid) — but the key isn't
     // linked to an org yet. Return a synthetic trial-style response so
-    // existing keys keep working.
+    // existing keys keep working. Per D1 (superset) it carries both
+    // OpenLookup's native fields and 1Lookup's token-shaped fields.
     return c.json({
       success: true,
       data: {
-        organization: { id: null, name: "Unaffiliated", plan: "trial" },
-        subscription: { status: "trialing", credits_included: 100, credits_remaining: 100 },
+        user: { email: null },
+        organization: { id: null, name: "Unaffiliated", plan: "trial", active: true, created_at: null },
+        subscription: {
+          status: "trialing",
+          credits_included: 100,
+          credits_remaining: 100,
+          is_trial: true,
+          trial_end: null,
+          current_period_start: null,
+          current_period_end: null,
+          plan: { name: "trial", tokens_per_month: getPlanDefault("trial") },
+        },
+        tokens: {
+          subscription: { total: 100, used: 0, available: 100 },
+          rollover: 0,
+          purchased: 0,
+          total_available: 100,
+        },
+        usage: {
+          current_period: { lookups: 0, tokens_consumed: 0 },
+          all_time: { lookups: 0, tokens_consumed: 0 },
+        },
+        api_key: { id: keyHash, total_lookups: 0, total_tokens_consumed: 0 },
         api_keys: { active_count: 1 },
       },
     });
   }
+
   const balance = currentBalance(org.org_id);
+  const db = getDb();
+  const consumed = org.credits_included - balance;
+
+  // "tokens consumed" is the exact credit-ledger figure (credits included −
+  // remaining), not a request count. Lookup counts come from the request log.
+  // OpenLookup has no monthly billing-period reset (a billing-system concern,
+  // out of scope), so the current period spans the org's whole lifetime — its
+  // usage equals all-time usage and it has no scheduled end (current_period_end
+  // is null). trial_end is likewise null: no trial-expiry date is stored.
+  const lookupCount = (where: string, params: (string | number | null)[]): number =>
+    (
+      db
+        .query(`SELECT COUNT(*) AS n FROM request_log WHERE ${where}`)
+        .get(...params) as { n: number }
+    ).n;
+  const orgLookups = lookupCount("org_id = ?", [org.org_id]);
+  const keyLookups = keyHash
+    ? lookupCount("org_id = ? AND key_hash = ?", [org.org_id, keyHash])
+    : 0;
+
+  // The org's owning web user, if the org was created through the web app.
+  const owner = db
+    .query(
+      `SELECT u.email AS email FROM users u
+       JOIN user_orgs uo ON uo.user_id = u.id
+       WHERE uo.org_id = ?
+       ORDER BY (uo.role = 'owner') DESC
+       LIMIT 1`,
+    )
+    .get(org.org_id) as { email: string } | undefined;
+
   return c.json({
     success: true,
     data: {
-      organization: { id: org.org_id, name: null, plan: org.plan },
+      user: { email: owner?.email ?? null },
+      organization: {
+        id: org.org_id,
+        name: null,
+        plan: org.plan,
+        active: true,
+        created_at: new Date(org.cycle_anchor).toISOString(),
+      },
       subscription: {
         status: "active",
         credits_included: org.credits_included,
         credits_remaining: balance,
         cycle_anchor: new Date(org.cycle_anchor).toISOString(),
         plan_credit_limit: getPlanDefault(org.plan),
+        is_trial: org.plan === "trial",
+        trial_end: null,
+        current_period_start: new Date(org.cycle_anchor).toISOString(),
+        current_period_end: null,
+        plan: { name: org.plan, tokens_per_month: getPlanDefault(org.plan) },
+      },
+      tokens: {
+        subscription: {
+          total: org.credits_included,
+          used: consumed,
+          available: balance,
+        },
+        rollover: 0,
+        purchased: 0,
+        total_available: balance,
+      },
+      usage: {
+        current_period: { lookups: orgLookups, tokens_consumed: consumed },
+        all_time: { lookups: orgLookups, tokens_consumed: consumed },
+      },
+      api_key: {
+        id: keyHash,
+        total_lookups: keyLookups,
+        total_tokens_consumed: consumed,
       },
       api_keys: { active_count: 1 },
     },

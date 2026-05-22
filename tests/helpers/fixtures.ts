@@ -14,8 +14,8 @@ export const FIXTURES: Record<string, Record<string, unknown>> = {
   "/api/v1/reverse-ip-append": { ip: "8.8.8.8" },
   "/api/v1/reverse-phone-lookup": { phone_number: "+14155552671" },
   "/api/v1/reverse-email-append": { email: "john.doe@anthropic.com" },
-  "/api/v1/phone-append": { first_name: "Jane", last_name: "Smith", zip: "94102" },
-  "/api/v1/email-append": { first_name: "Jane", last_name: "Smith", zip: "94102" },
+  "/api/v1/phone-append": { input: { firstName: "Jane", lastName: "Smith", zip: "94102" } },
+  "/api/v1/email-append": { input: { firstName: "Jane", lastName: "Smith", zip: "94102" } },
   "/api/v1/mobile-finder": { work_email: "jane@example.com" },
   "/api/v1/email-enrichment": {
     first_name: "Jane",
@@ -25,7 +25,7 @@ export const FIXTURES: Record<string, Record<string, unknown>> = {
   "/api/v1/website-scraper": { url: "https://example.com" },
   "/api/v1/website-contacts-scraper": { domain: "example.com" },
   "/api/v1/domain-seo-intelligence": { domain: "example.com" },
-  "/api/v1/search-intent-lookup": { query: "best phone validation API" },
+  "/api/v1/search-intent-lookup": { q: "best phone validation API" },
 };
 
 /** Every POST /api/v1 endpoint path. */

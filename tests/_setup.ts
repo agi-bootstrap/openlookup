@@ -45,3 +45,21 @@ export function setDbForTests(db: Database): void {
 export function resetDbForTests(): void {
   __setDbForTests(null);
 }
+
+// --- rate-limit isolation --------------------------------------------------
+// Rate-limit buckets are module-global singletons. Without a per-test reset
+// they accumulate across every file in a `bun test` run — the shared "unknown"
+// IP bucket then 429s unrelated tests. Register a global beforeEach to reset
+// them. This file is ALSO --preload'd by the non-test MCP stdio subprocess
+// (see tests/mcp/bin-stdio.test.ts), where `bun:test` APIs are unavailable —
+// so the registration is guarded and becomes a no-op outside the test runner.
+import { __resetRateLimitBucketsForTests } from "../src/middleware/rateLimit";
+
+try {
+  const { beforeEach } = await import("bun:test");
+  beforeEach(() => {
+    __resetRateLimitBucketsForTests();
+  });
+} catch {
+  // Not running under `bun test` (e.g. the MCP stdio subprocess) — no hook.
+}
