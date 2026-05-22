@@ -63,20 +63,17 @@ describe("validateIpRich — invalid IP (empty string)", () => {
   it("has empty secondary_actions", () => {
     expect(r.recommendations.secondary_actions).toEqual([]);
   });
-  it("sets allow_access to false in business_rules", () => {
-    expect(r.recommendations.business_rules.allow_access).toBe(false);
+  it("sets user_message to the invalid-IP message", () => {
+    expect(r.recommendations.user_message).toBe("IP address format is invalid.");
   });
-  it("sets rate_limit to BLOCKED in business_rules", () => {
-    expect(r.recommendations.business_rules.rate_limit).toBe("BLOCKED");
-  });
-  it("sets session_monitoring to BLOCKED in business_rules", () => {
-    expect(r.recommendations.business_rules.session_monitoring).toBe("BLOCKED");
-  });
-  it("sets require_captcha to false in business_rules", () => {
-    expect(r.recommendations.business_rules.require_captcha).toBe(false);
-  });
-  it("sets geo_restrictions to empty array in business_rules", () => {
-    expect(r.recommendations.business_rules.geo_restrictions).toEqual([]);
+  it("sets the full business_rules block for an invalid IP", () => {
+    expect(r.recommendations.business_rules).toEqual({
+      allow_access: false,
+      rate_limit: "BLOCKED",
+      require_captcha: false,
+      geo_restrictions: [],
+      session_monitoring: "BLOCKED",
+    });
   });
   it("scores HIGH risk with fraud_score 90", () => {
     expect(r.risk_assessment).toEqual({
@@ -189,14 +186,19 @@ describe("validateIpRich — private IPv4 (192.168.1.1, RFC 1918)", () => {
   it("has empty secondary_actions for private IP", () => {
     expect(r.recommendations.secondary_actions).toEqual([]);
   });
-  it("sets allow_access to true in business_rules", () => {
-    expect(r.recommendations.business_rules.allow_access).toBe(true);
+  it("sets user_message to the private-network message", () => {
+    expect(r.recommendations.user_message).toBe(
+      "Private/internal IP — likely from a corporate network or local environment.",
+    );
   });
-  it("sets rate_limit to STANDARD in business_rules", () => {
-    expect(r.recommendations.business_rules.rate_limit).toBe("STANDARD");
-  });
-  it("sets session_monitoring to STANDARD in business_rules", () => {
-    expect(r.recommendations.business_rules.session_monitoring).toBe("STANDARD");
+  it("sets the full business_rules block for a private IP", () => {
+    expect(r.recommendations.business_rules).toEqual({
+      allow_access: true,
+      rate_limit: "STANDARD",
+      require_captcha: false,
+      geo_restrictions: [],
+      session_monitoring: "STANDARD",
+    });
   });
   it("scores LOW risk with fraud_score 5 and PRIVATE_IP factor", () => {
     expect(r.risk_assessment).toEqual({
@@ -343,11 +345,17 @@ describe("validateIpRich — public IPv4 (8.8.8.8, GeoLite2 absent → degraded 
   it("has empty secondary_actions for APPROVE", () => {
     expect(r.recommendations.secondary_actions).toEqual([]);
   });
-  it("sets allow_access to true in business_rules", () => {
-    expect(r.recommendations.business_rules.allow_access).toBe(true);
+  it("sets user_message to the legitimate-IP message", () => {
+    expect(r.recommendations.user_message).toBe("IP appears legitimate based on geolocation.");
   });
-  it("sets rate_limit to STANDARD for public IP", () => {
-    expect(r.recommendations.business_rules.rate_limit).toBe("STANDARD");
+  it("sets the full business_rules block for a public IP", () => {
+    expect(r.recommendations.business_rules).toEqual({
+      allow_access: true,
+      rate_limit: "STANDARD",
+      require_captcha: false,
+      geo_restrictions: [],
+      session_monitoring: "STANDARD",
+    });
   });
   it("degrades confidence_level to 50 when GeoLite2 DB is absent", () => {
     // geoErr=true path: confidence_level = 50, not 80
@@ -361,6 +369,36 @@ describe("validateIpRich — public IPv4 (8.8.8.8, GeoLite2 absent → degraded 
   it("lists only ipaddr.js in data_sources when GeoLite2 is absent", () => {
     // geoErr=true path: maxmind_geolite2 is NOT included
     expect(r.data_sources).toEqual(["ipaddr.js"]);
+  });
+});
+
+// ─── Branch C': geoErr=false — GeoLite2 PRESENT (skipped: no DB in CI) ────────
+//
+// When the MaxMind GeoLite2-City DB IS available, the public-IP path takes the
+// geoErr=false branch, which the test environment cannot exercise: the repo
+// does not ship the ~70 MB binary (MaxMind license) and data/GeoLite2-City.mmdb
+// is absent in CI. This is the same constraint behind the 5 GeoLite2 skips in
+// tests/integration/ip-geo.test.ts.
+//
+// validateIpRich's ip-rich.ts lines 128-133, 203, 205 show the geoErr=false
+// branch differs from the geoErr=true branch tested above as follows:
+//   - location.country_code  → the DB's iso_code (e.g. "US" for 8.8.8.8),
+//                              not the "ZZ" sentinel
+//   - location.country/city/latitude/longitude → populated from the DB
+//   - risk_assessment.confidence_level → 80  (not 50)
+//   - data_sources → ["ipaddr.js", "maxmind_geolite2"]  (not ["ipaddr.js"])
+//
+// This it.skip documents the gap explicitly so the missing branch is visible.
+describe("validateIpRich — public IP with GeoLite2 present (geoErr=false)", () => {
+  it.skip("populates country_code from DB, confidence_level 80, maxmind_geolite2 in data_sources — needs GeoLite2 DB (absent in CI)", async () => {
+    // Would require data/GeoLite2-City.mmdb. Expected for 8.8.8.8:
+    //   r.insights.location.country_code === "US"
+    //   r.risk_assessment.confidence_level === 80
+    //   r.data_sources === ["ipaddr.js", "maxmind_geolite2"]
+    const r = await validateIpRich("8.8.8.8");
+    expect(r.insights.location.country_code).toBe("US");
+    expect(r.risk_assessment.confidence_level).toBe(80);
+    expect(r.data_sources).toEqual(["ipaddr.js", "maxmind_geolite2"]);
   });
 });
 

@@ -146,7 +146,6 @@ describe("reverseIpAppend — private IP (192.168.1.1)", () => {
   });
   it("wraps the base ip_intelligence under insights.ip_intelligence", async () => {
     const result = await reverseIpAppend("192.168.1.1");
-    expect(result.insights.ip_intelligence).toBeDefined();
     // The private branch sets location.country_code to "XX"
     expect(result.insights.ip_intelligence.location.country_code).toBe("XX");
   });
@@ -191,7 +190,6 @@ describe("reverseIpAppend — public IP (8.8.8.8, GeoLite2 absent in test env)",
   });
   it("wraps the base insights as ip_intelligence", async () => {
     const result = await reverseIpAppend("8.8.8.8");
-    expect(result.insights.ip_intelligence).toBeDefined();
     // Without GeoLite2, country_code is "ZZ"
     expect(result.insights.ip_intelligence.location.country_code).toBe("ZZ");
   });

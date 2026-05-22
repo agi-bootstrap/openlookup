@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { reversePhoneLookup } from "../../src/validators/reverse-phone-lookup";
+import type { RiskAssessment } from "../../src/lib/envelope";
 import { maskVolatile } from "../helpers/envelope";
 
 // ─── Spec-derived layer ──────────────────────────────────────────────────────
@@ -23,13 +24,6 @@ import { maskVolatile } from "../helpers/envelope";
 
 // ─── Shared constants ─────────────────────────────────────────────────────────
 
-const STUB_MATCH = {
-  found: false,
-  match_confidence: 0,
-  match_type: "NO_MATCH",
-  note: "No reverse-phone data source wired (paid feed required)",
-};
-
 const STUB_CONTACT = {
   name: null,
   first_name: null,
@@ -42,7 +36,8 @@ const STUB_CONTACT = {
   social_profiles: [],
 };
 
-const STUB_RISK = {
+// Typed as RiskAssessment so risk_level keeps its literal type for toEqual().
+const STUB_RISK: RiskAssessment = {
   risk_level: "LOW",
   fraud_score: 0,
   risk_factors: [],
