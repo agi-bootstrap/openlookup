@@ -65,7 +65,8 @@ export interface HandlerSpec<I, NormI extends string> {
   /**
    * Optional 1Lookup-compatibility shape builder. When set, runHandler invokes
    * it after the native validator and merges its 1Lookup-shaped blocks onto the
-   * result before caching and enveloping.
+   * result before caching and enveloping. May throw — the handler treats throws
+   * as 500 INTERNAL_ERROR.
    */
   oneLookupShape?: ShapeBuilder<I>;
 }
@@ -166,12 +167,17 @@ export async function runHandler<I, NormI extends string>(
   // 1Lookup-compatibility layer: merge endpoint-specific 1Lookup-shaped blocks
   // onto the native validator output before it is cached and enveloped.
   if (spec.oneLookupShape) {
-    const shape = await spec.oneLookupShape({
-      parsed: parsed.data,
-      native: result,
-      vendor: getVendorAdapter(),
-    });
-    result = mergeOneLookupShape(result, shape);
+    try {
+      const shape = await spec.oneLookupShape({
+        parsed: parsed.data,
+        native: result,
+        vendor: getVendorAdapter(),
+      });
+      result = mergeOneLookupShape(result, shape);
+    } catch (e) {
+      console.error(`[${spec.endpoint}] oneLookupShape threw`, e);
+      return c.json(buildError("INTERNAL_ERROR", "internal_error", "server_error"), 500);
+    }
   }
 
   const cost = result.credits_cost ?? spec.defaultCost ?? 1;

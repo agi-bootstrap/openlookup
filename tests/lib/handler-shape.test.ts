@@ -48,4 +48,26 @@ describe("runHandler — oneLookupShape merge", () => {
     expect(body.data.insights.native_block).toEqual({ y: 2 });
     expect(body.data.insights.onelookup_block).toEqual({ z: 3 });
   });
+
+  it("a cache hit returns the merged shape (merge happens before caching)", async () => {
+    clearResultCache();
+    const app = makeApp();
+    const body = JSON.stringify({ phone_number: "+14155559999" });
+    const headers = { "Content-Type": "application/json" };
+
+    // First request — cache miss; populates the cache with the merged result.
+    const first = await app.request("/probe", { method: "POST", headers, body });
+    expect(first.status).toBe(200);
+    const firstJson = (await first.json()) as { data: { metadata: { cache_hit: boolean } } };
+    expect(firstJson.data.metadata.cache_hit).toBe(false);
+
+    // Second identical request — cache hit; the cached result must already be merged.
+    const second = await app.request("/probe", { method: "POST", headers, body });
+    expect(second.status).toBe(200);
+    const secondJson = (await second.json()) as {
+      data: { metadata: { cache_hit: boolean }; insights: { onelookup_block: unknown } };
+    };
+    expect(secondJson.data.metadata.cache_hit).toBe(true);
+    expect(secondJson.data.insights.onelookup_block).toEqual({ z: 3 });
+  });
 });
