@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  /* Dark-technical tokens — design-system/MASTER.md (D7, D8).
+  /* Dark-technical tokens — DESIGN.md (D7, D8).
      Stored as RGB channels so Tailwind's /opacity modifiers work. */
   --surface-base: 11 12 14;
   --surface-raised: 20 21 24;

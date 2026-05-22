@@ -1,4 +1,4 @@
-# OpenLookup Marketing Site — design-system/MASTER.md
+# OpenLookup Marketing Site — DESIGN.md
 
 Source of truth for `/frontend-design`. Derived from the user-approved plan
 `docs/superpowers/plans/2026-05-21-openlookup-marketing-site.md` (decisions
