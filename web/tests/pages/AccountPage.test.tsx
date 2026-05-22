@@ -45,7 +45,7 @@ describe("AccountPage", () => {
     );
   });
 
-  test("shows plan, credits remaining, credits included, and cycle anchor from org", async () => {
+  test("shows plan, credits remaining, and credits included from org", async () => {
     vi.stubGlobal("fetch", makeFetch(ME_WITH_ORG));
     renderWithProviders(<AccountPage />);
     await waitFor(() =>

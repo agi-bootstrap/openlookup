@@ -63,7 +63,7 @@ describe("LookupsHistoryPage", () => {
     expect(screen.getByText("12ms")).toBeInTheDocument();
   });
 
-  test("error state — shows no rows and no empty-state msg until data resolves", async () => {
+  test("error state — shows no rows and no empty-state message when fetch fails", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -90,30 +90,33 @@ describe("LookupsHistoryPage", () => {
     expect(input).toHaveValue("/api/v1/phone");
   });
 
-  test("filtering by endpoint re-fetches with endpoint query param", async () => {
-    let callCount = 0;
+  test("filtering by endpoint narrows the rows shown to the user", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockImplementation(async (url: string) => {
-        callCount++;
-        const rows =
-          String(url).includes("endpoint=") ? [ROW1] : [ROW1, ROW2];
+        // The endpoint=... query param is set once the filter input has a value;
+        // a filtered request returns only the matching phone row.
+        const rows = String(url).includes("endpoint=") ? [ROW1] : [ROW1, ROW2];
         return { ok: true, json: async () => ({ success: true, data: { requests: rows, total_today: rows.length } }) };
       }),
     );
     const user = userEvent.setup();
     renderWithProviders(<LookupsHistoryPage />);
 
-    // Wait for initial render with both rows
+    // Initially both the phone and email rows are visible.
     await waitFor(() =>
       expect(screen.getByText("/api/v1/email")).toBeInTheDocument(),
     );
+    expect(screen.getByText("/api/v1/phone")).toBeInTheDocument();
 
     const input = screen.getByLabelText(/endpoint filter/i);
     await user.type(input, "/api/v1/phone");
 
-    // After typing, the filtered fetch should have been triggered (callCount > 1)
-    await waitFor(() => expect(callCount).toBeGreaterThan(1));
+    // After filtering, the email row is gone from the DOM and the phone row remains.
+    await waitFor(() =>
+      expect(screen.queryByText("/api/v1/email")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("/api/v1/phone")).toBeInTheDocument();
   });
 
   test("table column headers are present", async () => {

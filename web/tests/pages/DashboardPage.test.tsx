@@ -51,10 +51,18 @@ describe("DashboardPage", () => {
     // Hang fetch so data never arrives — checks the 0/— defaults
     vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(() => {})));
     renderWithProviders(<DashboardPage />);
-    // Credits and lookups today both default to 0; plan defaults to "—" while loading
-    const zeros = screen.getAllByText("0");
-    expect(zeros.length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("—")).toBeInTheDocument();
+    // Each stat card heading sits above its value; both Available Credits and
+    // Lookups Today render "0" as their value while loading.
+    const creditsValue = screen.getByText("Available Credits").closest("div")
+      ?.parentElement?.querySelector(".text-3xl");
+    const todayValue = screen.getByText("Lookups Today").closest("div")
+      ?.parentElement?.querySelector(".text-3xl");
+    expect(creditsValue).toHaveTextContent("0");
+    expect(todayValue).toHaveTextContent("0");
+    // Plan defaults to the em-dash placeholder while loading.
+    const planValue = screen.getByText("Plan").closest("div")
+      ?.parentElement?.querySelector(".text-3xl");
+    expect(planValue).toHaveTextContent("—");
   });
 
   test("shows 0 lookups today when org has no usage yet", async () => {
