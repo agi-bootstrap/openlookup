@@ -61,6 +61,69 @@ scores 60, and `sms_allowed: score < 50` is therefore `false`), so only
 
 ---
 
+## Finding 2 — `website-contacts-scraper`: social URLs in `href` attributes silently dropped
+
+- **Component:** `src/validators/website-contacts-scraper.ts` — `websiteContactsScraper()`
+- **Severity:** High (the validator's core "social profiles" output was empty
+  for the normal real-world page shape)
+- **Status:** Fixed
+
+### Symptom
+
+A page that links its social profiles the standard way —
+`<a href="https://twitter.com/acmecorp">Follow us on Twitter</a>` — returned
+`insights.contacts.social_profiles: []`. Because no social profiles were found,
+`matched` could be `false`, which in turn flipped `recommendations.primary_action`
+to `RETRY` and `credits_cost` to `0` instead of `APPROVE` / `1`. Social-link
+extraction only worked if the URL happened to appear as visible page text — an
+uncommon case. For a validator whose advertised purpose is extracting contacts
+(emails / phones / **social profiles**), the social half was effectively broken.
+
+### Exposing test
+
+`tests/validators/website-contacts-scraper.test.ts` →
+`websiteContactsScraper — social URLs in <a href> attributes are extracted`
+
+The describe block fetches HTML where the Twitter / LinkedIn / GitHub URLs
+appear **only** inside `href` attributes (link text is plain words) and asserts
+each URL is extracted into `contacts.social_profiles`, plus the
+`APPROVE` / `credits_cost: 1` knock-on effects. It was committed first in a
+failing (red) state — all 5 assertions failed — to confirm it genuinely
+exercised the bug before the fix landed.
+
+### Root cause
+
+`websiteContactsScraper` ran the `SOCIAL_PATTERNS` regexes against the `content`
+field returned by `websiteScraper()`. That field is tag-stripped Markdown
+produced by `htmlToMarkdown()`, whose `stripTags()` step deletes every HTML tag
+— including `<a href="…">` — so the `href` URLs never reached the regexes. The
+regexes match full `https://twitter.com/…` URLs, which exist in the raw HTML
+but not in the stripped text.
+
+A second, latent issue lived in the same loop: the page-failure guard tested
+`insights.scrape_status`, but `websiteScraper` puts `scrape_status` in
+`classification`, not `insights` — so that operand was always `undefined`
+(dead code). It was harmless only because `|| insights.error` independently
+caught every failure.
+
+### Fix
+
+Scoped to social-URL extraction: added a best-effort `fetchRawHtml()` helper
+(its own `AbortController` timeout; returns `""` on any failure) and ran the
+social-URL regexes against the raw HTML, falling back to the Markdown `content`
+when the raw fetch fails. Email and phone extraction are unchanged — they still
+read the Markdown `content`. The dead `insights.scrape_status` operand was
+corrected to `classification.scrape_status` in the same commit; this changes no
+behavior (verified by the all-fetch-fail and HTTP-403 tests, which stayed
+green).
+
+### Commits
+
+- Red (failing test): `7ee774f` — `test: social URLs in href attributes must be extracted`
+- Green (source fix): `5bb710f` — `fix(website-contacts-scraper): extract social URLs from href attributes`
+
+---
+
 ## Observations (ambiguous — needs product decision)
 
 Behaviors that look inconsistent but are NOT confirmed bugs. They are pinned by
