@@ -51,7 +51,8 @@ desktop.ini
 # Internal tooling, planning, and local-only material
 .gstack/
 .claude/
-docs/
+docs/*
+!docs/TEST_FINDINGS.md
 comparison/
 test-results/
 playwright-report/
