@@ -1,0 +1,43 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: email-append — locks current behavior, may include bugs full output for canonical minimal input 1`] = `
+{
+  "classification": {
+    "append_status": "NO_MATCH",
+    "match_quality": "NONE",
+  },
+  "credits_cost": 0,
+  "data_sources": [],
+  "insights": {
+    "match": {
+      "confidence": 0,
+      "emails": [],
+      "found": false,
+      "match_type": "NO_MATCH",
+      "note": "No skip-trace data source wired (paid feeds required)",
+    },
+    "query": {
+      "address": null,
+      "city": null,
+      "first_name": "Jane",
+      "last_name": "Doe",
+      "state": null,
+      "zip": null,
+    },
+  },
+  "recommendations": {
+    "business_rules": {},
+    "primary_action": "ENRICH",
+    "secondary_actions": [
+      "TRY_OTHER_IDENTIFIER",
+    ],
+    "user_message": "No email match for this contact.",
+  },
+  "risk_assessment": {
+    "confidence_level": 100,
+    "fraud_score": 0,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;

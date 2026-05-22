@@ -1,0 +1,55 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: email-enrichment — locks current behavior, may include bugs full output for canonical MX-present prediction 1`] = `
+{
+  "classification": {
+    "confidence_tier": "MEDIUM",
+    "enrichment_status": "PREDICTED",
+  },
+  "credits_cost": 1,
+  "data_sources": [
+    "dns_mx",
+    "email_pattern_predictor",
+  ],
+  "insights": {
+    "domain_info": {
+      "domain": "example.com",
+      "mx_records_present": true,
+    },
+    "match": {
+      "alternates": [
+        "janedoe@example.com",
+        "jdoe@example.com",
+        "janed@example.com",
+        "jane_doe@example.com",
+      ],
+      "confidence": 40,
+      "email": "jane.doe@example.com",
+      "found": true,
+      "match_type": "PATTERN_PREDICTED",
+      "note": "Predicted from common email-pattern; mailbox existence not verified",
+    },
+    "query": {
+      "domain": "example.com",
+      "first_name": "Jane",
+      "last_name": "Doe",
+    },
+  },
+  "recommendations": {
+    "business_rules": {
+      "treat_as_verified": false,
+    },
+    "primary_action": "ENRICH",
+    "secondary_actions": [
+      "VERIFY_VIA_EMAIL_VALIDATION",
+    ],
+    "user_message": "Predicted email returned. Run /email to verify deliverability.",
+  },
+  "risk_assessment": {
+    "confidence_level": 40,
+    "fraud_score": 5,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;

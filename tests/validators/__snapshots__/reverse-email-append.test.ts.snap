@@ -1,0 +1,88 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: reverse-email-append — locks current behavior, may include bugs full output for canonical dot-separated email (john.doe@example.com) 1`] = `
+{
+  "classification": {
+    "append_status": "PARTIAL_MATCH",
+    "match_quality": "LOW",
+  },
+  "credits_cost": 1,
+  "data_sources": [
+    "email_local_part_parse",
+    "dns_mx",
+  ],
+  "insights": {
+    "contact": {
+      "addresses": [],
+      "emails": [
+        {
+          "address": "john.doe@example.com",
+          "type": "PRIMARY",
+        },
+      ],
+      "first_name": "John",
+      "last_name": "Doe",
+      "name": "John Doe",
+      "phones": [],
+      "social_profiles": [],
+    },
+    "derivation": {
+      "confidence": 50,
+      "method": "EMAIL_LOCAL_PART_PARSE",
+      "signal": "dot-separated",
+    },
+    "domain_info": {
+      "domain": "example.com",
+    },
+    "email_quality": {
+      "deliverability": {
+        "factors": {
+          "catch_all": false,
+          "greylisted": false,
+          "mailbox_exists": true,
+          "mx_records": true,
+          "smtp_valid": true,
+        },
+        "mx_records": [
+          {
+            "exchange": "mail.example.com",
+            "priority": 10,
+          },
+        ],
+        "score": 100,
+      },
+      "intelligence": {
+        "b2b_indicator": true,
+        "department_hint": "INDIVIDUAL",
+        "lead_score": 75,
+        "seniority_indicator": "UNKNOWN",
+      },
+      "quality": {
+        "name_pattern": "FIRST_DOT_LAST",
+        "professional_format": true,
+        "score": 100,
+        "syntax_valid": true,
+        "typo_detected": false,
+      },
+      "reputation": {
+        "domain_age_days": null,
+        "domain_reputation": "UNKNOWN",
+        "honeypot_risk": "LOW",
+        "spam_trap_risk": "NONE",
+      },
+    },
+  },
+  "recommendations": {
+    "business_rules": {},
+    "primary_action": "ENRICH",
+    "secondary_actions": [],
+    "user_message": "Name derived from email local-part. Verify with a stronger signal.",
+  },
+  "risk_assessment": {
+    "confidence_level": 50,
+    "fraud_score": 0,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;

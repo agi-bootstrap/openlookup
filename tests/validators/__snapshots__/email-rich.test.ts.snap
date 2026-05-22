@@ -1,0 +1,75 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: email-rich — locks current behavior, may include bugs full output for canonical valid business email (MX present) 1`] = `
+{
+  "classification": {
+    "deliverability_status": "DELIVERABLE",
+    "email_type": "INDIVIDUAL",
+    "engagement_potential": "HIGH",
+    "inbox_placement": "INBOX",
+    "mailbox_verification_state": "MX_VERIFIED",
+    "provider_tier": "BUSINESS",
+    "provider_type": "BUSINESS",
+  },
+  "data_sources": [
+    "email_syntax",
+    "dns_mx",
+    "disposable_domains",
+  ],
+  "insights": {
+    "deliverability": {
+      "factors": {
+        "catch_all": false,
+        "greylisted": false,
+        "mailbox_exists": true,
+        "mx_records": true,
+        "smtp_valid": true,
+      },
+      "mx_records": [
+        {
+          "exchange": "mail.acme.com",
+          "priority": 10,
+        },
+      ],
+      "score": 100,
+    },
+    "intelligence": {
+      "b2b_indicator": true,
+      "department_hint": "INDIVIDUAL",
+      "lead_score": 75,
+      "seniority_indicator": "UNKNOWN",
+    },
+    "quality": {
+      "name_pattern": "FIRST_DOT_LAST",
+      "professional_format": true,
+      "score": 100,
+      "syntax_valid": true,
+      "typo_detected": false,
+    },
+    "reputation": {
+      "domain_age_days": null,
+      "domain_reputation": "UNKNOWN",
+      "honeypot_risk": "LOW",
+      "spam_trap_risk": "NONE",
+    },
+  },
+  "recommendations": {
+    "business_rules": {
+      "allow_marketing": true,
+      "allow_transactional": true,
+      "communication_frequency": "STANDARD",
+      "requires_double_optin": false,
+      "segment": "GOOD",
+    },
+    "primary_action": "APPROVE",
+    "secondary_actions": [],
+    "user_message": "Email is deliverable.",
+  },
+  "risk_assessment": {
+    "confidence_level": 90,
+    "fraud_score": 0,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;
