@@ -149,6 +149,73 @@ describe("detectSpamHeuristics — low digit entropy (HIGH / REVIEW)", () => {
   });
 });
 
+describe("detectSpamHeuristics — VOIP (MEDIUM / REVIEW)", () => {
+  // +445600654321 → GB VOIP (056 range), digits 5600654321 → entropy ~2.72, no
+  // sequential → only the VOIP heuristic fires → score 25.
+  const r = detectSpamHeuristics("+445600654321");
+  it("scores 25 with MEDIUM risk level", () => {
+    expect(r.risk_assessment.fraud_score).toBe(25);
+    expect(r.risk_assessment.risk_level).toBe("MEDIUM");
+  });
+  it("has only the VOIP indicator", () => {
+    expect(r.insights.spam_intelligence.indicators).toEqual(["VOIP"]);
+    expect(r.risk_assessment.risk_factors).toEqual(["VOIP"]);
+  });
+  it("classifies as SUSPICIOUS with block_recommended=false", () => {
+    expect(r.classification.spam_category).toBe("SUSPICIOUS");
+    expect(r.classification.block_recommended).toBe(false);
+  });
+  it("recommends REVIEW", () => {
+    expect(r.recommendations.primary_action).toBe("REVIEW");
+    expect(r.recommendations.secondary_actions).toEqual([]);
+    expect(r.recommendations.user_message).toBe("Some spam indicators present.");
+  });
+  it("allows SMS and voice but requires consent verification", () => {
+    expect(r.recommendations.business_rules).toEqual({
+      sms_allowed: true,
+      voice_allowed: true,
+      require_consent_verification: true,
+    });
+  });
+  it("reports line_type as VOIP", () => {
+    expect(r.insights.line_type).toBe("VOIP");
+    expect(r.insights.country).toBe("GB");
+  });
+});
+
+describe("detectSpamHeuristics — SHARED_COST (MEDIUM / REVIEW)", () => {
+  // +611300468279 → AU SHARED_COST (1300 range), digits 1300468279 → entropy
+  // ~3.12, no sequential → only the SHARED_COST heuristic fires → score 30.
+  const r = detectSpamHeuristics("+611300468279");
+  it("scores 30 with MEDIUM risk level", () => {
+    expect(r.risk_assessment.fraud_score).toBe(30);
+    expect(r.risk_assessment.risk_level).toBe("MEDIUM");
+  });
+  it("has only the SHARED_COST_OR_PERSONAL indicator", () => {
+    expect(r.insights.spam_intelligence.indicators).toEqual(["SHARED_COST_OR_PERSONAL"]);
+    expect(r.risk_assessment.risk_factors).toEqual(["SHARED_COST_OR_PERSONAL"]);
+  });
+  it("classifies as SUSPICIOUS with block_recommended=false", () => {
+    expect(r.classification.spam_category).toBe("SUSPICIOUS");
+    expect(r.classification.block_recommended).toBe(false);
+  });
+  it("recommends REVIEW", () => {
+    expect(r.recommendations.primary_action).toBe("REVIEW");
+    expect(r.recommendations.secondary_actions).toEqual([]);
+  });
+  it("allows SMS and voice but requires consent verification", () => {
+    expect(r.recommendations.business_rules).toEqual({
+      sms_allowed: true,
+      voice_allowed: true,
+      require_consent_verification: true,
+    });
+  });
+  it("reports line_type as SHARED_COST", () => {
+    expect(r.insights.line_type).toBe("SHARED_COST");
+    expect(r.insights.country).toBe("AU");
+  });
+});
+
 describe("detectSpamHeuristics — PREMIUM_RATE (HIGH / BLOCK)", () => {
   // +19005551234 → US PREMIUM_RATE → score 50
   const r = detectSpamHeuristics("+19005551234");

@@ -170,6 +170,45 @@ describe("ntLookup — PREMIUM_RATE number (US +19005551234)", () => {
   });
 });
 
+// GB 056 numbers (e.g. +445600654321) are the VOIP range under libphonenumber-js.
+// US/CA numbers never type as VOIP — they collapse to FIXED_LINE_OR_MOBILE — so a
+// GB 056 number is the reliable input for exercising the VOIP branch.
+describe("ntLookup — VOIP number (GB +445600654321)", () => {
+  const r = ntLookup("+445600654321");
+  it("maps VOIP to VOIP with is_voip=true", () => {
+    expect(r.insights.number_type).toEqual({
+      type: "VOIP",
+      is_mobile: false,
+      is_landline: false,
+      is_voip: true,
+      is_toll_free: false,
+      is_premium: false,
+    });
+  });
+  it("classifies line_type as VOIP with E.164_VALID format", () => {
+    expect(r.classification).toEqual({
+      line_type: "VOIP",
+      number_format: "E.164_VALID",
+    });
+  });
+  it("disallows SMS but allows voice for VOIP", () => {
+    expect(r.recommendations.business_rules.sms_allowed).toBe(false);
+    expect(r.recommendations.business_rules.voice_allowed).toBe(true);
+  });
+  it("recommends APPROVE for a valid VOIP number", () => {
+    expect(r.recommendations.primary_action).toBe("APPROVE");
+  });
+  it("scores LOW risk with standard fraud_score 10 (VOIP is not premium-rate)", () => {
+    expect(r.risk_assessment.risk_level).toBe("LOW");
+    expect(r.risk_assessment.fraud_score).toBe(10);
+    expect(r.risk_assessment.risk_factors).toEqual([]);
+  });
+  it("reports GB as country and valid_format true", () => {
+    expect(r.insights.validation.country).toBe("GB");
+    expect(r.insights.validation.valid_format).toBe(true);
+  });
+});
+
 describe("ntLookup — invalid format", () => {
   const r = ntLookup("not-a-number");
   it("maps to UNKNOWN type with all booleans false", () => {
