@@ -5,9 +5,14 @@ import { maskVolatile } from "../helpers/envelope";
 // ─── Fetch stub infrastructure ─────────────────────────────────────────────────
 //
 // websiteContactsScraper calls websiteScraper(url) for up to 3 URLs (root,
-// /contact, /about). websiteScraper itself calls globalThis.fetch and streams
-// res.body via getReader(). We stub globalThis.fetch so no real network calls
-// are made. Every suite restores the original fetch in afterAll.
+// /contact, /about), AND — for social-URL extraction — a raw-HTML fetch per
+// URL (websiteScraper's Markdown output drops <a href> attributes). Both go
+// through globalThis.fetch.
+//
+// websiteScraper streams res.body via getReader(); the raw-HTML fetch reads
+// res.text(). Our fake responses therefore implement BOTH body.getReader()
+// and text(). We stub globalThis.fetch so no real network calls are made.
+// Every suite restores the original fetch in afterAll.
 
 const ORIGINAL_FETCH = globalThis.fetch;
 
@@ -27,15 +32,33 @@ function makeBodyReader(encoded: Uint8Array): ReadableStreamDefaultReader<Uint8A
   } as unknown as ReadableStreamDefaultReader<Uint8Array>;
 }
 
-function stubFetchWithHtml(html: string): void {
-  const encoded = new TextEncoder().encode(html);
-  globalThis.fetch = (async (_url: RequestInfo | URL) => ({
-    ok: true,
-    status: 200,
-    url: String(_url),
-    headers: { get: (h: string) => (h === "content-type" ? "text/html; charset=utf-8" : null) },
+/** Build a fake Response that supports both streaming (getReader) and text(). */
+function fakeResponse(opts: {
+  ok: boolean;
+  status: number;
+  url: string;
+  contentType?: string | null;
+  html: string;
+}): unknown {
+  const { ok, status, url, contentType = "text/html; charset=utf-8", html } = opts;
+  return {
+    ok,
+    status,
+    url,
+    headers: { get: (h: string) => (h === "content-type" ? contentType : null) },
     body: { getReader: () => makeBodyReader(new TextEncoder().encode(html)) },
-  })) as unknown as typeof globalThis.fetch;
+    text: async () => html,
+  };
+}
+
+function stubFetchWithHtml(html: string): void {
+  globalThis.fetch = (async (_url: RequestInfo | URL) =>
+    fakeResponse({
+      ok: true,
+      status: 200,
+      url: String(_url),
+      html,
+    })) as unknown as typeof globalThis.fetch;
 }
 
 /** Returns a different HTML body per URL path to test multi-page aggregation.
@@ -57,13 +80,7 @@ function stubFetchPerPath(perPath: Record<string, string>): void {
       return pathname === k;
     }) ?? "__default__";
     const html = (key === "__default__" ? perPath[rootKey] : perPath[key]) ?? "";
-    return {
-      ok: true,
-      status: 200,
-      url: urlStr,
-      headers: { get: (h: string) => (h === "content-type" ? "text/html" : null) },
-      body: { getReader: () => makeBodyReader(new TextEncoder().encode(html)) },
-    };
+    return fakeResponse({ ok: true, status: 200, url: urlStr, contentType: "text/html", html });
   }) as unknown as typeof globalThis.fetch;
 }
 
@@ -74,13 +91,14 @@ function stubFetchError(): void {
 }
 
 function stubFetchNon2xx(status: number): void {
-  globalThis.fetch = (async () => ({
-    ok: false,
-    status,
-    url: "https://example.com/",
-    headers: { get: () => null },
-    body: { getReader: () => makeBodyReader(new Uint8Array()) },
-  })) as unknown as typeof globalThis.fetch;
+  globalThis.fetch = (async () =>
+    fakeResponse({
+      ok: false,
+      status,
+      url: "https://example.com/",
+      contentType: null,
+      html: "",
+    })) as unknown as typeof globalThis.fetch;
 }
 
 function restoreFetch(): void {
@@ -145,15 +163,17 @@ describe("websiteContactsScraper — static invariant fields", () => {
 
 // ─── Branch: contacts found (emails + phones + socials) ──────────────────────
 
-// Social URLs must appear as visible text in the content, not just as href attributes.
-// htmlToMarkdown() strips all tags; the social regex matches are applied to the
-// resulting text content, so URLs must be in the text itself.
+// Realistic page HTML: emails/phones in body text, social links as <a href>
+// attributes (the normal real-world shape). Social-URL extraction scans the
+// raw HTML, so href-borne URLs are picked up.
 const HTML_WITH_CONTACTS = `<html><body>
   <p>Contact us at hello@example.com or sales@example.com</p>
   <p>Call: +1 (800) 555-1234</p>
-  <p>Follow us: https://twitter.com/exampleco</p>
-  <p>https://linkedin.com/company/example</p>
-  <p>https://github.com/example-org</p>
+  <footer>
+    <a href="https://twitter.com/exampleco">Twitter</a>
+    <a href="https://linkedin.com/company/example">LinkedIn</a>
+    <a href="https://github.com/example-org">GitHub</a>
+  </footer>
 </body></html>`;
 
 describe("websiteContactsScraper — contacts found: emails, phones, socials extracted", () => {
@@ -453,16 +473,16 @@ describe("websiteContactsScraper — email noise filter: .png/.js extensions ski
 describe("websiteContactsScraper — all 6 social platform patterns", () => {
   let r: Awaited<ReturnType<typeof websiteContactsScraper>>;
 
-  // Social URLs in visible text content. (A separate describe below covers
-  // the real-world case where URLs live only in <a href> attributes.)
-  const HTML_ALL_SOCIALS = `<html><body>
-    <p>https://twitter.com/acme_co</p>
-    <p>https://linkedin.com/company/acme</p>
-    <p>https://facebook.com/acmepage</p>
-    <p>https://instagram.com/acme.ig</p>
-    <p>https://github.com/acme-org</p>
-    <p>https://youtube.com/c/AcmeChannel</p>
-  </body></html>`;
+  // Realistic real-world HTML: social URLs live in <a href> attributes with
+  // human-readable link text. Extraction scans the raw HTML.
+  const HTML_ALL_SOCIALS = `<html><body><footer>
+    <a href="https://twitter.com/acme_co">Twitter</a>
+    <a href="https://linkedin.com/company/acme">LinkedIn</a>
+    <a href="https://facebook.com/acmepage">Facebook</a>
+    <a href="https://instagram.com/acme.ig">Instagram</a>
+    <a href="https://github.com/acme-org">GitHub</a>
+    <a href="https://youtube.com/c/AcmeChannel">YouTube</a>
+  </footer></body></html>`;
 
   beforeAll(async () => {
     stubFetchWithHtml(HTML_ALL_SOCIALS);

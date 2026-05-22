@@ -12,6 +12,40 @@ const SOCIAL_PATTERNS: Array<{ name: string; re: RegExp }> = [
   { name: "youtube", re: /https?:\/\/(?:www\.)?youtube\.com\/(?:c\/|user\/|channel\/|@)[A-Za-z0-9\-_]+/g },
 ];
 
+const RAW_HTML_TIMEOUT_MS = 10_000;
+
+/**
+ * Best-effort raw-HTML fetch.
+ *
+ * websiteScraper() returns tag-stripped Markdown text, which discards
+ * <a href="..."> attributes. Social profile links almost always live in
+ * href attributes in real-world pages, so social-URL extraction must scan
+ * the raw HTML. Returns "" on any failure (the caller treats this as
+ * "no social URLs from this page" and falls back to the Markdown text).
+ */
+async function fetchRawHtml(url: string): Promise<string> {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), RAW_HTML_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      redirect: "follow",
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      },
+      signal: ac.signal,
+    });
+    if (!res.ok) return "";
+    return await res.text();
+  } catch {
+    return "";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Website contacts scraper.
  *
@@ -42,7 +76,8 @@ export async function websiteContactsScraper(domain: string): Promise<ValidatorO
     pagesFetched++;
     const out = await websiteScraper(url);
     const insights = out.insights as Record<string, unknown>;
-    if (insights.scrape_status === "FAILED" || insights.error) continue;
+    const classification = out.classification as Record<string, unknown>;
+    if (classification.scrape_status === "FAILED" || insights.error) continue;
     pagesOk++;
     const content = (insights.content as string) ?? "";
     for (const m of content.matchAll(EMAIL_RE)) {
@@ -54,8 +89,13 @@ export async function websiteContactsScraper(domain: string): Promise<ValidatorO
       const digits = m[0].replace(/\D/g, "");
       if (digits.length >= 7 && digits.length <= 15) phones.add(m[0].trim());
     }
+    // Social URLs: scan the raw HTML (carries <a href> attributes), falling
+    // back to the tag-stripped Markdown text. websiteScraper's Markdown drops
+    // href attributes, where social links normally appear.
+    const rawHtml = await fetchRawHtml(url);
+    const socialHaystack = rawHtml || content;
     for (const { name, re } of SOCIAL_PATTERNS) {
-      for (const m of content.matchAll(re)) {
+      for (const m of socialHaystack.matchAll(re)) {
         if (!socials.has(name)) socials.set(name, new Set());
         socials.get(name)!.add(m[0]);
       }
