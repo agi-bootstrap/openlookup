@@ -22,6 +22,7 @@ import { websiteContactsScraper } from "../validators/website-contacts-scraper";
 import { domainSeoIntelligence } from "../validators/domain-seo-intelligence";
 import { searchIntentLookup } from "../validators/search-intent-lookup";
 import { getOrgForKey, currentBalance, getPlanDefault } from "../lib/credits";
+import { shapeBuilders } from "../onelookup/index";
 
 export const apiV1Route = new Hono();
 
@@ -108,6 +109,7 @@ apiV1Route.post("/hlr-lookup", async (c) =>
     requestSchema: PhoneReq,
     cacheKey: (p) => p.phone_number.toLowerCase().trim(),
     validate: (p) => hlrLookup(p.phone_number),
+    oneLookupShape: shapeBuilders["hlr-lookup"],
   }),
 );
 
