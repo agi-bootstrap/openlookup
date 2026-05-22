@@ -56,4 +56,12 @@ describe("mergeOneLookupShape", () => {
     expect(merged.insights).toEqual({ native_block: { y: 2 } });
     expect(merged.metadata_extra).toBeUndefined();
   });
+
+  it("does not mutate the native input", () => {
+    const native = nativeFixture();
+    const originalInsights = native.insights;
+    mergeOneLookupShape(native, { insights: { extra: true } });
+    expect(native.insights).toBe(originalInsights); // same reference — not replaced
+    expect(native.insights).not.toHaveProperty("extra"); // not mutated
+  });
 });
