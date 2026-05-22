@@ -157,3 +157,32 @@ the current `true` value and carries a comment flagging the ambiguity.
 No fix applied. If the product intent is that marketing should also exclude free
 providers, change the source to `validForUse && !roleBased && !free` and update
 that test.
+
+---
+
+### Observation 2 — `runHandler`: `credits_used` reports cost even when no deduction occurred (no-org key)
+
+- **Component:** `src/lib/handler.ts` — `runHandler()`, `buildEnvelope` call at line ~187
+- **Status:** Left as-is — intentional back-compat design
+
+When a key has no org linked (`getOrgForKey` returns `null`), the handler skips
+the credit deduction block (`if (org && cost > 0)`) but still passes `credits_used:
+cost` (default 1) into `buildEnvelope`. The response therefore reports
+`credits_used: 1` and `credits_remaining: 0` even though no credits were actually
+deducted from any ledger.
+
+The handler comment at line 152-153 documents this as intentional back-compat:
+"skip if no org — gives back-compat with legacy paths that don't have credit
+gating; the new /api/v1 routes will always have org". The mismatch between
+reported and actually-charged values is real, but it only affects legacy
+no-org keys that the production `api/v1` routes are documented to not produce.
+
+Pinned by `tests/lib/handler.test.ts` →
+`runHandler — no org for key > succeeds even without an org: credits_remaining=0, no deduction attempted`,
+which verifies `credits_remaining: 0` and that the response is HTTP 200 without
+asserting the `credits_used` field (whose value is acknowledged to be misleading
+for the no-org case).
+
+No fix applied. If the product intent is that no-org requests should also report
+`credits_used: 0`, change `credits_used: cost` to `credits_used: org ? cost : 0`
+in `handler.ts` and update the characterization test.
