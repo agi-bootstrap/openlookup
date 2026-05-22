@@ -214,3 +214,21 @@ that test.
 No fix applied. If the product intent is that no-org requests should also report
 `credits_used: 0`, change `credits_used: cost` to `credits_used: org ? cost : 0`
 in `handler.ts` and update the characterization test.
+
+### Observation 2 — `disposable-domains`: `notmailinator.com` is in the exact disposable list
+
+- **Component:** `src/lib/disposable-domains.ts` / `node_modules/disposable-email-domains`
+- **Status:** Left as-is — correct library behavior
+
+While writing `tests/lib/disposable-domains.test.ts`, the domain `notmailinator.com`
+was initially assumed to be a legitimate non-disposable domain (because it does not
+end with `.mailinator.com` and is not `mailinator.com` itself). The test asserted
+`isDisposableDomain("notmailinator.com") === false`.
+
+The assertion failed: `notmailinator.com` is present in the `disposable-email-domains`
+exact list as a genuine disposable provider. This is correct library behavior — the
+package maintainers have explicitly added it. The test was updated to use
+`mymailinator.com` (verified absent from both lists) instead.
+
+No source change. This observation serves as a reminder that the exact list contains
+many non-obvious domains and is the authoritative source of truth.
