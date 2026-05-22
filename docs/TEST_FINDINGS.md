@@ -124,6 +124,59 @@ green).
 
 ---
 
+## Finding 3 — `runHandler`: `credits_used` overcounts when no credits were deducted
+
+- **Component:** `src/lib/handler.ts` — `runHandler()`, the `buildEnvelope`
+  metadata block
+- **Severity:** Medium (factually wrong billing field — a reconciliation
+  consumer reading `credits_used` would overcount)
+- **Status:** Fixed
+
+### Symptom
+
+For a request authenticated with an API key that has **no linked org**,
+`runHandler` returned `metadata.credits_used: 1` even though zero credits were
+deducted — the key has no ledger, so no deduction can occur. `credits_used` is a
+past-tense field reporting what was *actually* charged; a downstream
+billing-reconciliation consumer summing `credits_used` across responses would
+overcount every no-org request by the nominal cost.
+
+### Exposing test
+
+`tests/lib/handler.test.ts` →
+`runHandler — no org for key > succeeds even without an org: credits_remaining=0, no deduction attempted`
+
+The test inserts a bare `api_keys` row with no `keys_orgs` linkage and asserts
+`metadata.credits_used` is `0`. It was committed first in a failing (red) state
+— it reported `1` against the unfixed handler — to confirm it genuinely
+exercised the bug before the fix landed.
+
+### Root cause
+
+The handler computed `const cost = result.credits_cost ?? spec.defaultCost ?? 1`
+and then passed `credits_used: cost` into `buildEnvelope` unconditionally. The
+deduction itself was correctly guarded by `if (org && cost > 0)`, so a no-org
+key skipped the deduction — but the reported `credits_used` was the nominal
+`cost`, not the amount actually charged. Reported and charged values diverged
+whenever the deduction block was skipped.
+
+### Fix
+
+Introduced a separate `creditsUsed` accumulator that starts at `0` and is set to
+`cost` only inside the successful `if (org && cost > 0)` deduction block. The
+envelope metadata now emits `creditsUsed` instead of `cost`. org-linked keys are
+unchanged (deduction succeeds → `creditsUsed = cost`); `credits_cost: 0`
+validators were already reported as `0` (the `cost > 0` guard skips the block);
+only the no-org path changes, from `1` to the correct `0`. Verified by the
+`/api/v1` route + integration suites, which stayed green.
+
+### Commits
+
+- Red (failing test): `9de8a46` — `test: credits_used must be 0 when no credits are deducted`
+- Green (source fix): `676b908` — `fix(handler): report credits_used 0 when no credits were deducted`
+
+---
+
 ## Observations (ambiguous — needs product decision)
 
 Behaviors that look inconsistent but are NOT confirmed bugs. They are pinned by
@@ -157,31 +210,6 @@ the current `true` value and carries a comment flagging the ambiguity.
 No fix applied. If the product intent is that marketing should also exclude free
 providers, change the source to `validForUse && !roleBased && !free` and update
 that test.
-
----
-
-### Observation 2 — `runHandler`: `credits_used` reports cost even when no deduction occurred (no-org key)
-
-- **Component:** `src/lib/handler.ts` — `runHandler()`, `buildEnvelope` call at line ~187
-- **Status:** Left as-is — intentional back-compat design
-
-When a key has no org linked (`getOrgForKey` returns `null`), the handler skips
-the credit deduction block (`if (org && cost > 0)`) but still passes `credits_used:
-cost` (default 1) into `buildEnvelope`. The response therefore reports
-`credits_used: 1` and `credits_remaining: 0` even though no credits were actually
-deducted from any ledger.
-
-The handler comment at line 152-153 documents this as intentional back-compat:
-"skip if no org — gives back-compat with legacy paths that don't have credit
-gating; the new /api/v1 routes will always have org". The mismatch between
-reported and actually-charged values is real, but it only affects legacy
-no-org keys that the production `api/v1` routes are documented to not produce.
-
-Pinned by `tests/lib/handler.test.ts` →
-`runHandler — no org for key > succeeds even without an org: credits_remaining=0, no deduction attempted`,
-which verifies `credits_remaining: 0` and that the response is HTTP 200 without
-asserting the `credits_used` field (whose value is acknowledged to be misleading
-for the no-org case).
 
 No fix applied. If the product intent is that no-org requests should also report
 `credits_used: 0`, change `credits_used: cost` to `credits_used: org ? cost : 0`
