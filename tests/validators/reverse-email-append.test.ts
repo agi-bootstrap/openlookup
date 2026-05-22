@@ -296,12 +296,17 @@ describe("reverseEmailAppend — dot-separated but last part too short (john.d@e
 
 // Branch 7: email_quality reflects the validateEmailRich output
 describe("reverseEmailAppend — email_quality field reflects validateEmailRich insights", () => {
-  it("email_quality is present in insights", async () => {
+  it("email_quality exposes exactly validateEmailRich's insights top-level keys", async () => {
     stubMxPresent();
     const r = await reverseEmailAppend("john.doe@example.com");
-    expect(r.insights.email_quality).toBeDefined();
-    // Must not be empty — the base output has quality, reputation, etc.
-    expect(r.insights.email_quality.quality).toBeDefined();
+    // email_quality is set to validateEmailRich(email).insights verbatim. For a
+    // valid email that object has exactly these four insight blocks.
+    expect(Object.keys(r.insights.email_quality).sort()).toEqual([
+      "deliverability",
+      "intelligence",
+      "quality",
+      "reputation",
+    ]);
   });
   it("email_quality.quality.syntax_valid is true for a valid email", async () => {
     stubMxPresent();

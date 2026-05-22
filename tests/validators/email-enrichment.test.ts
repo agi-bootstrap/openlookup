@@ -64,7 +64,7 @@ describe("emailEnrichment — MX present, valid name → pattern predicted", () 
   it("echoes first_name, last_name, domain in query", async () => {
     stubMxPresent();
     const r = await emailEnrichment({ first_name: "Jane", last_name: "Doe", company_domain: "example.com" });
-    expect(r.insights.query).toEqual({ first_name: "Jane", last_name: "Jane".toLowerCase() === "jane" ? "Doe" : "Doe", domain: "example.com" });
+    expect(r.insights.query).toEqual({ first_name: "Jane", last_name: "Doe", domain: "example.com" });
   });
   it("classification enrichment_status is PREDICTED", async () => {
     stubMxPresent();
@@ -150,10 +150,15 @@ describe("emailEnrichment — MX absent → no prediction, credits_cost=0", () =
     const r = await emailEnrichment({ first_name: "Jane", last_name: "Doe", company_domain: "no-mx.example" });
     expect(r.credits_cost).toBe(0);
   });
-  it("data_sources includes dns_mx even when no MX found", async () => {
+  it("data_sources is exactly ['dns_mx'] when no MX found", async () => {
     stubMxAbsent();
     const r = await emailEnrichment({ first_name: "Jane", last_name: "Doe", company_domain: "no-mx.example" });
-    expect(r.data_sources).toContain("dns_mx");
+    expect(r.data_sources).toEqual(["dns_mx"]);
+  });
+  it("recommends ENRICH as primary action on the no-MX path", async () => {
+    stubMxAbsent();
+    const r = await emailEnrichment({ first_name: "Jane", last_name: "Doe", company_domain: "no-mx.example" });
+    expect(r.recommendations.primary_action).toBe("ENRICH");
   });
   it("secondary_actions is empty on no-MX path", async () => {
     stubMxAbsent();
@@ -188,6 +193,26 @@ describe("emailEnrichment — MX present but name too short → no prediction", 
     stubMxPresent();
     const r = await emailEnrichment({ first_name: "Jane", last_name: "D", company_domain: "example.com" });
     expect(r.insights.match.found).toBe(false);
+  });
+  it("sets match_type to NO_MX even though MX was found (name input rejected)", async () => {
+    stubMxPresent();
+    const r = await emailEnrichment({ first_name: "J", last_name: "Doe", company_domain: "example.com" });
+    expect(r.insights.match.match_type).toBe("NO_MX");
+  });
+  it("sets classification enrichment_status to NO_MATCH", async () => {
+    stubMxPresent();
+    const r = await emailEnrichment({ first_name: "J", last_name: "Doe", company_domain: "example.com" });
+    expect(r.classification.enrichment_status).toBe("NO_MATCH");
+  });
+  it("recommends ENRICH as primary action when name too short", async () => {
+    stubMxPresent();
+    const r = await emailEnrichment({ first_name: "J", last_name: "Doe", company_domain: "example.com" });
+    expect(r.recommendations.primary_action).toBe("ENRICH");
+  });
+  it("data_sources is exactly ['dns_mx'] when name too short", async () => {
+    stubMxPresent();
+    const r = await emailEnrichment({ first_name: "J", last_name: "Doe", company_domain: "example.com" });
+    expect(r.data_sources).toEqual(["dns_mx"]);
   });
   it("credits_cost=0 when name too short", async () => {
     stubMxPresent();

@@ -268,14 +268,51 @@ describe("validateEmailRich — free provider (gmail.com), MX present", () => {
     const r = await validateEmailRich("user@gmail.com");
     expect(r.recommendations.primary_action).toBe("APPROVE");
   });
-  it("allow_marketing is true for valid free-provider address (source gates on !roleBased, not !free)", async () => {
+  it("allow_marketing is true for valid free-provider address (DOCUMENTED OBSERVATION)", async () => {
     // validForUse = true (syntax ok, MX found, not disposable), roleBased = false
     // → allow_marketing = validForUse && !roleBased = true
-    // The source does not gate on `!free`, so free personal addresses are
-    // allowed for marketing. This is the current behavior.
+    //
+    // DOCUMENTED OBSERVATION (ambiguous behavior — possibly intentional, possibly
+    // an oversight; NOT a confirmed bug): unlike `b2b_indicator`, `lead_score`,
+    // `professional_format` and `engagement_potential` — which all gate on `!free`
+    // — `allow_marketing` does NOT exclude free/consumer providers. Marketing to
+    // free addresses is a normal practice (unlike B2B lead-scoring signals), so
+    // this may well be intentional. Left as-is pending a product decision; see
+    // docs/TEST_FINDINGS.md "Observations" section.
     stubMxPresent();
     const r = await validateEmailRich("user@gmail.com");
     expect(r.recommendations.business_rules.allow_marketing).toBe(true);
+  });
+});
+
+// Branch 3b: TIER_2_FREE — a free provider that is NOT gmail/yahoo/outlook.
+// providerTier is TIER_1_FREE only for those three; any other free provider in
+// FREE_PROVIDERS falls to TIER_2_FREE. protonmail.com exercises that branch.
+describe("validateEmailRich — TIER_2_FREE provider (protonmail.com), MX present", () => {
+  it("sets provider_type to FREE", async () => {
+    stubMxPresent();
+    const r = await validateEmailRich("user@protonmail.com");
+    expect(r.classification.provider_type).toBe("FREE");
+  });
+  it("sets provider_tier to TIER_2_FREE (free but not gmail/yahoo/outlook)", async () => {
+    stubMxPresent();
+    const r = await validateEmailRich("user@protonmail.com");
+    expect(r.classification.provider_tier).toBe("TIER_2_FREE");
+  });
+  it("sets engagement_potential to MEDIUM (valid but free)", async () => {
+    stubMxPresent();
+    const r = await validateEmailRich("user@protonmail.com");
+    expect(r.classification.engagement_potential).toBe("MEDIUM");
+  });
+  it("intelligence.b2b_indicator is false for a free provider", async () => {
+    stubMxPresent();
+    const r = await validateEmailRich("user@protonmail.com");
+    expect(r.insights.intelligence.b2b_indicator).toBe(false);
+  });
+  it("reputation.domain_reputation is MEDIUM for a free provider", async () => {
+    stubMxPresent();
+    const r = await validateEmailRich("user@protonmail.com");
+    expect(r.insights.reputation.domain_reputation).toBe("MEDIUM");
   });
 });
 
@@ -454,9 +491,13 @@ describe("validateEmailRich — disposable domain (mailinator.com), MX present",
   });
 });
 
-// Branch 7: No-TLD email (test@localhost) passes through the hard-reject guard
-// because checkSyntax returns reason="no_tld" which is excluded from hard-reject.
-describe("validateEmailRich — no-TLD email (test@localhost) passes hard reject guard", () => {
+// Branch 7: No-TLD + role-based email (test@localhost) — hits the CRITICAL risk path.
+// "test" is a role local-part, and the no-TLD domain means syntaxOk=false. This
+// input passes the hard-reject guard (excluded because syntax.reason === "no_tld")
+// but then accumulates riskScore = 60 (INVALID_FORMAT) + 10 (ROLE_BASED_EMAIL) = 70,
+// which crosses the CRITICAL threshold (>= 70). This is the ONLY coverage of the
+// CRITICAL branch.
+describe("validateEmailRich — no-TLD + role-based email (test@localhost) → CRITICAL risk", () => {
   it("does not set invalid=true for no-TLD email (soft path, not hard-rejected)", async () => {
     stubMxAbsent();
     const r = await validateEmailRich("test@localhost");
@@ -473,6 +514,31 @@ describe("validateEmailRich — no-TLD email (test@localhost) passes hard reject
     stubMxAbsent();
     const r = await validateEmailRich("test@localhost");
     expect(r.risk_assessment.risk_factors).toContain("INVALID_FORMAT");
+  });
+  it("risk_factors includes ROLE_BASED_EMAIL ('test' is a role local-part)", async () => {
+    stubMxAbsent();
+    const r = await validateEmailRich("test@localhost");
+    expect(r.risk_assessment.risk_factors).toContain("ROLE_BASED_EMAIL");
+  });
+  it("fraud_score is 70 (INVALID_FORMAT 60 + ROLE_BASED_EMAIL 10)", async () => {
+    stubMxAbsent();
+    const r = await validateEmailRich("test@localhost");
+    expect(r.risk_assessment.fraud_score).toBe(70);
+  });
+  it("risk_level is CRITICAL (score 70 crosses the >= 70 threshold)", async () => {
+    stubMxAbsent();
+    const r = await validateEmailRich("test@localhost");
+    expect(r.risk_assessment.risk_level).toBe("CRITICAL");
+  });
+  it("recommends BLOCK for a CRITICAL-risk email", async () => {
+    stubMxAbsent();
+    const r = await validateEmailRich("test@localhost");
+    expect(r.recommendations.primary_action).toBe("BLOCK");
+  });
+  it("email_type is ROLE_BASED for the 'test' local-part", async () => {
+    stubMxAbsent();
+    const r = await validateEmailRich("test@localhost");
+    expect(r.classification.email_type).toBe("ROLE_BASED");
   });
 });
 
