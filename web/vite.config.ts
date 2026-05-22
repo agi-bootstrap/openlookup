@@ -10,5 +10,15 @@ export default defineConfig({
     port: 5173,
     proxy: { "/web": "http://localhost:3000", "/api": "http://localhost:3000" },
   },
-  test: { environment: "jsdom", globals: true, setupFiles: ["./tests/setup.ts"] },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    setupFiles: ["./tests/setup.ts"],
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "lcov"],
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/main.tsx", "src/**/*.d.ts"],
+    },
+  },
 });
