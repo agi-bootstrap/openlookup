@@ -151,7 +151,12 @@ export async function runHandler<I, NormI extends string>(
 
   // Deduct credits (skip if no org — gives back-compat with legacy paths that
   // don't have credit gating; the new /api/v1 routes will always have org).
+  // `creditsUsed` is past-tense: it tracks what was ACTUALLY deducted, so it
+  // stays 0 unless a deduction succeeds. Reporting the nominal `cost` when no
+  // deduction occurred (no-org key, or cost 0) would make a billing
+  // reconciliation consumer overcount.
   let creditsRemaining = org?.credits_remaining ?? 0;
+  let creditsUsed = 0;
   if (org && cost > 0) {
     const dr = deduct(org.org_id, cost);
     if (!dr.ok) {
@@ -161,6 +166,7 @@ export async function runHandler<I, NormI extends string>(
       );
     }
     creditsRemaining = dr.remaining;
+    creditsUsed = cost;
   }
 
   // Cache the result for next time
@@ -184,7 +190,7 @@ export async function runHandler<I, NormI extends string>(
     risk_assessment: result.risk_assessment,
     metadata: {
       cache_hit: false,
-      credits_used: cost,
+      credits_used: creditsUsed,
       credits_remaining: creditsRemaining,
       data_sources: result.data_sources,
     },
