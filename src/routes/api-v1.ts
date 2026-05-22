@@ -270,7 +270,7 @@ const UrlReq = z.object({ url: z.string().url().max(2048) }).strict();
 const DomainReq = z.object({ domain: z.string().min(3).max(253) }).strict();
 const QueryReq = z
   .object({
-    query: z.string().min(1).max(512),
+    q: z.string().min(1).max(512),
     location: z.string().max(128).optional(),
     num_results: z.coerce.number().int().min(1).max(50).optional(),
   })
@@ -311,9 +311,9 @@ apiV1Route.post("/search-intent-lookup", async (c) =>
     endpoint: "search-intent-lookup",
     requestSchema: QueryReq,
     cacheKey: (p) =>
-      `${p.query}|${p.location ?? ""}|${p.num_results ?? 10}`.toLowerCase(),
+      `${p.q}|${p.location ?? ""}|${p.num_results ?? 10}`.toLowerCase(),
     validate: (p) =>
-      searchIntentLookup(p.query, { location: p.location, num_results: p.num_results }),
+      searchIntentLookup(p.q, { location: p.location, num_results: p.num_results }),
     oneLookupShape: shapeBuilders["search-intent-lookup"],
   }),
 );

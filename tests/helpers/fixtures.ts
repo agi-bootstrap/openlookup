@@ -25,7 +25,7 @@ export const FIXTURES: Record<string, Record<string, unknown>> = {
   "/api/v1/website-scraper": { url: "https://example.com" },
   "/api/v1/website-contacts-scraper": { domain: "example.com" },
   "/api/v1/domain-seo-intelligence": { domain: "example.com" },
-  "/api/v1/search-intent-lookup": { query: "best phone validation API" },
+  "/api/v1/search-intent-lookup": { q: "best phone validation API" },
 };
 
 /** Every POST /api/v1 endpoint path. */

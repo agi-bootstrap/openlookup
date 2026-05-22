@@ -264,6 +264,23 @@ describe("POST /api/v1/email-append (1Lookup request schema)", () => {
   });
 });
 
+describe("POST /api/v1/search-intent-lookup (1Lookup request schema)", () => {
+  it("accepts the `q` field", async () => {
+    clearResultCache();
+    const res = await call("/api/v1/search-intent-lookup", { q: "best phone validation api" });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      data: { classification: { query: string } };
+    };
+    expect(body.data.classification.query).toBe("best phone validation api");
+  });
+
+  it("rejects the legacy `query` field", async () => {
+    const res = await call("/api/v1/search-intent-lookup", { query: "x" });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe("GET /api/v1/account", () => {
   it("returns org + credit balance", async () => {
     const res = await call("/api/v1/account", undefined, "GET");

@@ -306,9 +306,9 @@
       },
       "QueryRequest": {
         "type": "object",
-        "required": ["query"],
+        "required": ["q"],
         "properties": {
-          "query": { "type": "string", "minLength": 1, "maxLength": 512, "description": "Search query." },
+          "q": { "type": "string", "minLength": 1, "maxLength": 512, "description": "Search query." },
           "location": { "type": "string", "maxLength": 128, "description": "Optional geographic location hint." },
           "num_results": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Target number of results." },
           "bypass_cache": { "type": "boolean", "default": false }
