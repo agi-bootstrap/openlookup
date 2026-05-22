@@ -9,6 +9,7 @@
  * What these tests add:
  *   - Missing `Accept` header → 406 with well-formed JSON-RPC error (the SDK
  *     rejects before any tool logic runs).
+ *   - Missing `Content-Type` header → 415 with JSON-RPC error.
  *   - Malformed JSON body → 400 with JSON-RPC parse-error code (-32700), no
  *     crash or unhandled rejection.
  *   - Unknown MCP method → 200 with JSON-RPC method-not-found code (-32601).
@@ -19,8 +20,10 @@
  *   - Valid `initialize` request → the transport returns 200 with the
  *     `openlookup` server info (isolated from full server middleware).
  *   - `enableJsonResponse: true` effect → JSON body (not SSE) is returned.
- *   - DELETE (or any non-POST) request → transport returns a 4xx or a
- *     well-formed JSON-RPC error, not a 500 crash.
+ *   - GET request → 200 with `text/event-stream` (the SSE channel); the test
+ *     aborts the stream immediately so it cannot hang the suite.
+ *   - PUT request → 405 with the JSON-RPC error from `handleUnsupportedRequest`.
+ *   - DELETE request → 200 empty body (stateless session-close), not a 500.
  *
  * NOTE: `mcpRoute` does NOT do auth itself — auth is applied by `server.ts`
  * middleware before the route is reached. Tests here call `mcpRoute.request()`
@@ -106,6 +109,27 @@ describe("mcpRoute — malformed request body", () => {
     expect(body.jsonrpc).toBe("2.0");
     expect(body.error.code).toBe(-32700);
     expect(body.error.message).toMatch(/parse error|invalid json/i);
+    expect(body.id).toBeNull();
+  });
+
+  it("returns 415 with JSON-RPC error envelope when Content-Type header is omitted", async () => {
+    // A bare Request with a string body does NOT auto-fill Content-Type, so
+    // this exercises the SDK's unsupported-media-type branch. We assert the
+    // precondition first so the test cannot silently pass for the wrong reason.
+    const req = new Request("http://localhost/", {
+      method: "POST",
+      headers: { Accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 30, method: "initialize", params: INIT_PARAMS }),
+    });
+    expect(req.headers.get("Content-Type")).toBeNull();
+
+    const res = await mcpRoute.request("/", req);
+
+    expect(res.status).toBe(415);
+    const body = (await res.json()) as { jsonrpc: string; error: { code: number; message: string }; id: unknown };
+    expect(body.jsonrpc).toBe("2.0");
+    expect(body.error.code).toBe(-32000);
+    expect(body.error.message).toMatch(/unsupported media type|content-type/i);
     expect(body.id).toBeNull();
   });
 
@@ -297,5 +321,46 @@ describe("mcpRoute — non-POST HTTP methods", () => {
     expect(res.status).toBe(200);
     const text = await res.text();
     expect(text).toBe("");
+  });
+
+  /**
+   * GET opens the MCP Server-Sent-Events channel — a long-lived stream that
+   * never closes on its own. We assert the handshake (200 + text/event-stream)
+   * then IMMEDIATELY abort and cancel the body so the stream cannot keep the
+   * suite alive. This closes the GET branch safely without a hang risk.
+   */
+  it("GET request opens the SSE channel (200 + text/event-stream); stream is aborted immediately", async () => {
+    const ac = new AbortController();
+    const res = await mcpRoute.request("/", {
+      method: "GET",
+      headers: { Accept: "application/json, text/event-stream" },
+      signal: ac.signal,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toContain("text/event-stream");
+
+    // Tear the stream down so it cannot hang the test runner.
+    ac.abort();
+    await res.body?.cancel();
+  });
+
+  it("PUT request returns 405 with the JSON-RPC unsupported-method error", async () => {
+    const res = await mcpRoute.request("/", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 31, method: "initialize", params: INIT_PARAMS }),
+    });
+
+    // handleUnsupportedRequest → 405 + JSON-RPC error body.
+    expect(res.status).toBe(405);
+    const body = (await res.json()) as { jsonrpc: string; error: { code: number; message: string }; id: unknown };
+    expect(body.jsonrpc).toBe("2.0");
+    expect(body.error.code).toBe(-32000);
+    expect(body.error.message).toMatch(/method not allowed/i);
+    expect(body.id).toBeNull();
   });
 });

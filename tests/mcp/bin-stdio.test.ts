@@ -17,100 +17,166 @@
  *     the whole point is that a host (Claude Desktop, Cursor, etc.) launches it
  *     and speaks JSON-RPC over the pipe.
  *
- * SAFETY: every test uses `Bun.spawn` with `AbortSignal.timeout(ms)` to bound
- * execution. Each test sends one JSON-RPC request and asserts on the first
- * complete JSON line from stdout. The subprocess is explicitly `.kill()`ed in
- * teardown so it cannot outlive the test suite.
+ * SAFETY: every subprocess interaction goes through the `spawnAndReadLines`
+ * helper, which bounds execution with an explicit timer. On timeout the helper
+ * kills the subprocess and throws a CLEAR error naming the calling test, so a
+ * slow/wedged subprocess produces a readable diagnostic rather than an opaque
+ * unhandled rejection. The subprocess is always `.kill()`ed in a `finally`
+ * block so it cannot outlive the test suite.
  *
  * AUTHENTICATION: `bin-stdio.ts` reads `LOOKUP_API_KEY` from env. The stdio
  * server passes this key to `buildMcpServer` for credit accounting. When the
  * key is absent (null), tools that require a key degrade gracefully rather than
- * refusing — tested in the null-key path below. For the key-present path we
- * pass a syntactically valid key format that has no DB row (the subprocess
- * starts with its own in-memory DB, so no row is seeded); the `lookup_account`
- * tool returns `unaffiliated` in that case.
+ * refusing — tested in the null-key path below.
  *
  * PARSING: the MCP stdio transport emits one JSON object per line on stdout
- * (newline-delimited JSON). We read stdout incrementally until we accumulate a
- * complete JSON line or the timeout fires.
+ * (newline-delimited JSON). The helper reads stdout incrementally until it has
+ * accumulated the requested number of complete JSON lines, or the timeout fires.
  */
 
 import { describe, it, expect } from "bun:test";
 import { join } from "node:path";
 
 const BIN_PATH = join(import.meta.dir, "../../src/mcp/bin-stdio.ts");
+const SETUP_PATH = join(import.meta.dir, "../_setup.ts");
 
 /** Timeout for each subprocess interaction (ms). */
 const SUBPROCESS_TIMEOUT_MS = 10_000;
 
+/** Standard MCP initialize request body, parameterised by id. */
+function initRequest(id: number): Record<string, unknown> {
+  return {
+    jsonrpc: "2.0",
+    id,
+    method: "initialize",
+    params: {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "bun-stdio-test", version: "0.1" },
+    },
+  };
+}
+
+interface SpawnReadOptions {
+  /**
+   * What to write to the subprocess stdin. Either:
+   *   - an array of JSON-RPC request objects (each JSON.stringify'd + "\n"), or
+   *   - a raw string written verbatim (used to inject genuinely malformed
+   *     bytes — a malformed string passed as an object would be JSON-encoded
+   *     into a *valid* JSON string and defeat the test).
+   */
+  stdin: Record<string, unknown>[] | { raw: string };
+  /** Number of complete JSON lines to read from stdout before resolving. */
+  expectedLines: number;
+  /** Human-readable test name — embedded in every timeout/failure message. */
+  testLabel: string;
+  /**
+   * Extra env vars merged onto `process.env` for the child. A value of
+   * `undefined` removes that key from the child env (e.g. to clear
+   * `LOOKUP_API_KEY`).
+   */
+  env?: Record<string, string | undefined>;
+}
+
 /**
- * Spawn `bin-stdio.ts`, write one JSON-RPC request to stdin, and read back
- * the first complete JSON line from stdout.
+ * Spawn `bin-stdio.ts` as a subprocess, write to its stdin, and read back the
+ * first `expectedLines` complete JSON lines from stdout.
  *
- * Returns the parsed response object. Throws (with timeout info) if the
- * subprocess does not respond within SUBPROCESS_TIMEOUT_MS.
+ * Bounded by `SUBPROCESS_TIMEOUT_MS`: on timeout the subprocess is killed and a
+ * clear error — naming `testLabel` — is thrown, so failure diagnostics point
+ * straight at the offending test instead of surfacing as an opaque unhandled
+ * rejection. The subprocess is killed in a `finally` block regardless of
+ * outcome, and `stdout-closed-early` / JSON-parse failures are likewise
+ * re-thrown with the test label attached.
  *
- * `env` is merged with `process.env` so test-level vars (DB_PATH etc.) are
- * inherited by the subprocess.
+ * @returns the parsed JSON object for each of the first `expectedLines` lines.
  */
-async function spawnAndCall(
-  request: Record<string, unknown>,
-  env: Record<string, string> = {},
-): Promise<Record<string, unknown>> {
-  const proc = Bun.spawn(["bun", "--preload", join(import.meta.dir, "../_setup.ts"), BIN_PATH], {
+async function spawnAndReadLines(opts: SpawnReadOptions): Promise<Record<string, unknown>[]> {
+  const { stdin, expectedLines, testLabel } = opts;
+
+  const childEnv: Record<string, string | undefined> = {
+    ...process.env,
+    DB_PATH: ":memory:",
+    ...opts.env,
+  };
+
+  const proc = Bun.spawn(["bun", "--preload", SETUP_PATH, BIN_PATH], {
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",
-    env: {
-      ...process.env,
-      DB_PATH: ":memory:",
-      ...env,
-    },
+    env: childEnv,
   });
 
-  const deadline = new Promise<never>((_, reject) =>
-    setTimeout(() => {
+  // Hard deadline: kill the subprocess and reject with a test-named message.
+  let timedOut = false;
+  let killTimer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    killTimer = setTimeout(() => {
+      timedOut = true;
       proc.kill();
-      reject(new Error(`bin-stdio.ts subprocess timed out after ${SUBPROCESS_TIMEOUT_MS}ms`));
-    }, SUBPROCESS_TIMEOUT_MS),
-  );
+      reject(
+        new Error(
+          `stdout read timeout in "${testLabel}": bin-stdio.ts subprocess did not emit ` +
+            `${expectedLines} JSON line(s) within ${SUBPROCESS_TIMEOUT_MS}ms`,
+        ),
+      );
+    }, SUBPROCESS_TIMEOUT_MS);
+  });
 
-  // Write the JSON-RPC request line to stdin.
-  const line = JSON.stringify(request) + "\n";
-  proc.stdin.write(line);
-  proc.stdin.flush();
+  try {
+    // Write stdin: either serialised request objects or a raw verbatim string.
+    const payload = Array.isArray(stdin)
+      ? stdin.map((r) => JSON.stringify(r) + "\n").join("")
+      : stdin.raw;
+    proc.stdin.write(payload);
+    proc.stdin.flush();
 
-  // Read stdout incrementally until we have a complete JSON line.
-  const firstLine: Promise<string> = (async () => {
-    const reader = proc.stdout.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const newlineIdx = buffer.indexOf("\n");
-        if (newlineIdx !== -1) {
-          const completeLine = buffer.slice(0, newlineIdx).trim();
-          if (completeLine.length > 0) {
-            reader.releaseLock();
-            return completeLine;
+    // Read stdout incrementally until we have `expectedLines` complete lines.
+    const collect: Promise<Record<string, unknown>[]> = (async () => {
+      const reader = proc.stdout.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      const lines: string[] = [];
+      try {
+        while (lines.length < expectedLines) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let nl: number;
+          while ((nl = buffer.indexOf("\n")) !== -1) {
+            const line = buffer.slice(0, nl).trim();
+            buffer = buffer.slice(nl + 1);
+            if (line.length > 0) lines.push(line);
           }
-          buffer = buffer.slice(newlineIdx + 1);
+        }
+      } finally {
+        try {
+          reader.releaseLock();
+        } catch {
+          /* reader may already be released on timeout — ignore */
         }
       }
-    } finally {
-      // Best-effort cleanup.
-      try { reader.releaseLock(); } catch { /* ignore */ }
-      proc.kill();
-    }
-    throw new Error("stdout closed before a complete JSON line was received");
-  })();
+      if (lines.length < expectedLines) {
+        throw new Error(
+          `stdout closed early in "${testLabel}": expected ${expectedLines} JSON line(s), ` +
+            `got ${lines.length}`,
+        );
+      }
+      return lines.slice(0, expectedLines).map((l) => JSON.parse(l) as Record<string, unknown>);
+    })();
 
-  const rawLine = await Promise.race([firstLine, deadline]);
-  proc.kill();
-  return JSON.parse(rawLine) as Record<string, unknown>;
+    return await Promise.race([collect, deadline]);
+  } catch (err) {
+    // Re-throw with the test label preserved (the deadline message already
+    // includes it; this guards the stdout-closed-early and JSON-parse paths).
+    if (err instanceof Error && !err.message.includes(testLabel)) {
+      throw new Error(`subprocess interaction failed in "${testLabel}": ${err.message}`);
+    }
+    throw err;
+  } finally {
+    if (killTimer !== undefined) clearTimeout(killTimer);
+    if (!timedOut) proc.kill();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -119,44 +185,32 @@ async function spawnAndCall(
 
 describe("bin-stdio subprocess — initialize handshake", () => {
   it("responds to initialize with openlookup server info and negotiated protocol version", async () => {
-    const response = await spawnAndCall({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "initialize",
-      params: {
-        protocolVersion: "2025-11-25",
-        capabilities: {},
-        clientInfo: { name: "bun-stdio-test", version: "0.1" },
-      },
+    const [response] = await spawnAndReadLines({
+      stdin: [initRequest(1)],
+      expectedLines: 1,
+      testLabel: "initialize handshake — server info",
     });
 
     expect(response.jsonrpc).toBe("2.0");
     expect(response.id).toBe(1);
+    expect(response.error).toBeUndefined();
 
     const result = response.result as {
       serverInfo: { name: string; version: string };
       protocolVersion: string;
       capabilities: Record<string, unknown>;
     };
-    expect(result).toBeDefined();
     expect(result.serverInfo.name).toBe("openlookup");
     expect(result.serverInfo.version).toBe("1.0.0");
     expect(result.protocolVersion).toBe("2025-11-25");
-    // Must not carry an error key.
-    expect(response.error).toBeUndefined();
   });
 
   it("echoes back the id from the request in the response", async () => {
     const id = 42;
-    const response = await spawnAndCall({
-      jsonrpc: "2.0",
-      id,
-      method: "initialize",
-      params: {
-        protocolVersion: "2025-11-25",
-        capabilities: {},
-        clientInfo: { name: "id-echo-test", version: "1.0" },
-      },
+    const [response] = await spawnAndReadLines({
+      stdin: [initRequest(id)],
+      expectedLines: 1,
+      testLabel: "initialize handshake — id echo",
     });
 
     expect(response.id).toBe(id);
@@ -170,85 +224,35 @@ describe("bin-stdio subprocess — initialize handshake", () => {
 
 describe("bin-stdio subprocess — tools/list", () => {
   it("returns all 8 expected tools after initialize", async () => {
-    // Must send initialize first to establish the session, then tools/list.
-    // We run two round-trips in a single subprocess to verify the session.
-    const proc = Bun.spawn(["bun", "--preload", join(import.meta.dir, "../_setup.ts"), BIN_PATH], {
-      stdin: "pipe",
-      stdout: "pipe",
-      stderr: "pipe",
-      env: { ...process.env, DB_PATH: ":memory:" },
+    // Initialize first to establish the session, then tools/list — two
+    // round-trips in one subprocess proves the session stays alive.
+    const [initResp, listResp] = await spawnAndReadLines({
+      stdin: [initRequest(100), { jsonrpc: "2.0", id: 101, method: "tools/list" }],
+      expectedLines: 2,
+      testLabel: "tools/list — 8 tools",
     });
 
-    const killTimer = setTimeout(() => proc.kill(), SUBPROCESS_TIMEOUT_MS);
+    // First line is the initialize response.
+    expect(initResp.id).toBe(100);
 
-    try {
-      // Write both requests up front.
-      const initLine = JSON.stringify({
-        jsonrpc: "2.0",
-        id: 100,
-        method: "initialize",
-        params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "t", version: "0" } },
-      }) + "\n";
-      const listLine = JSON.stringify({ jsonrpc: "2.0", id: 101, method: "tools/list" }) + "\n";
-      proc.stdin.write(initLine + listLine);
-      proc.stdin.flush();
+    // Second line is the tools/list response.
+    expect(listResp.jsonrpc).toBe("2.0");
+    expect(listResp.id).toBe(101);
 
-      // Read the first two JSON lines from stdout.
-      const reader = proc.stdout.getReader();
-      const decoder = new TextDecoder();
-      let buf = "";
-      const lines: string[] = [];
-
-      while (lines.length < 2) {
-        const { done, value } = await Promise.race([
-          reader.read(),
-          new Promise<{ done: true; value: undefined }>((_, rej) =>
-            setTimeout(() => rej(new Error("stdout read timeout")), SUBPROCESS_TIMEOUT_MS),
-          ),
-        ]);
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        let nl: number;
-        while ((nl = buf.indexOf("\n")) !== -1) {
-          const line = buf.slice(0, nl).trim();
-          buf = buf.slice(nl + 1);
-          if (line.length > 0) lines.push(line);
-        }
-      }
-      reader.releaseLock();
-
-      expect(lines.length).toBe(2);
-
-      // lines[0] is the initialize response — just check id.
-      const initResp = JSON.parse(lines[0]) as { id: number };
-      expect(initResp.id).toBe(100);
-
-      // lines[1] is the tools/list response.
-      const listResp = JSON.parse(lines[1]) as {
-        jsonrpc: string;
-        id: number;
-        result: { tools: { name: string }[] };
-      };
-      expect(listResp.jsonrpc).toBe("2.0");
-      expect(listResp.id).toBe(101);
-
-      const names = listResp.result.tools.map((t) => t.name).sort();
-      expect(names).toEqual(
-        [
-          "check_phone_spam",
-          "enrich_email",
-          "extract_contacts",
-          "lookup_account",
-          "scrape_website",
-          "validate_email",
-          "validate_ip",
-          "validate_phone",
-        ].sort(),
-      );
-    } finally {
-      clearTimeout(killTimer);
-      proc.kill();
-    }
+    const result = listResp.result as { tools: { name: string }[] };
+    const names = result.tools.map((t) => t.name).sort();
+    expect(names).toEqual(
+      [
+        "check_phone_spam",
+        "enrich_email",
+        "extract_contacts",
+        "lookup_account",
+        "scrape_website",
+        "validate_email",
+        "validate_ip",
+        "validate_phone",
+      ].sort(),
+    );
   });
 });
 
@@ -258,79 +262,32 @@ describe("bin-stdio subprocess — tools/list", () => {
 
 describe("bin-stdio subprocess — null apiKey (no LOOKUP_API_KEY env var)", () => {
   it("lookup_account returns trial plan stub when LOOKUP_API_KEY is not set", async () => {
-    // Explicitly omit LOOKUP_API_KEY — bin-stdio.ts picks up `null` from env.
-    const env = { ...process.env, DB_PATH: ":memory:" };
-    delete env.LOOKUP_API_KEY;
-
-    const proc = Bun.spawn(["bun", "--preload", join(import.meta.dir, "../_setup.ts"), BIN_PATH], {
-      stdin: "pipe",
-      stdout: "pipe",
-      stderr: "pipe",
-      env,
+    // `LOOKUP_API_KEY: undefined` removes the var from the child env, so
+    // bin-stdio.ts picks up `null` and credit accounting is skipped.
+    const [, toolResp] = await spawnAndReadLines({
+      stdin: [
+        initRequest(200),
+        { jsonrpc: "2.0", id: 201, method: "tools/call", params: { name: "lookup_account", arguments: {} } },
+      ],
+      expectedLines: 2,
+      testLabel: "null apiKey — trial plan stub",
+      env: { LOOKUP_API_KEY: undefined },
     });
 
-    const killTimer = setTimeout(() => proc.kill(), SUBPROCESS_TIMEOUT_MS);
+    expect(toolResp.id).toBe(201);
 
-    try {
-      // Initialize first, then call lookup_account.
-      proc.stdin.write(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: 200,
-          method: "initialize",
-          params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "t", version: "0" } },
-        }) +
-          "\n" +
-          JSON.stringify({ jsonrpc: "2.0", id: 201, method: "tools/call", params: { name: "lookup_account", arguments: {} } }) +
-          "\n",
-      );
-      proc.stdin.flush();
+    const result = toolResp.result as {
+      content: { type: string; text: string }[];
+      isError?: boolean;
+    };
+    expect(result.isError ?? false).toBe(false);
 
-      const reader = proc.stdout.getReader();
-      const decoder = new TextDecoder();
-      let buf = "";
-      const lines: string[] = [];
-
-      while (lines.length < 2) {
-        const { done, value } = await Promise.race([
-          reader.read(),
-          new Promise<{ done: true; value: undefined }>((_, rej) =>
-            setTimeout(() => rej(new Error("stdout read timeout")), SUBPROCESS_TIMEOUT_MS),
-          ),
-        ]);
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        let nl: number;
-        while ((nl = buf.indexOf("\n")) !== -1) {
-          const line = buf.slice(0, nl).trim();
-          buf = buf.slice(nl + 1);
-          if (line.length > 0) lines.push(line);
-        }
-      }
-      reader.releaseLock();
-
-      expect(lines.length).toBe(2);
-
-      const toolResp = JSON.parse(lines[1]) as {
-        id: number;
-        result: {
-          content: { type: string; text: string }[];
-          isError?: boolean;
-        };
-      };
-      expect(toolResp.id).toBe(201);
-      expect(toolResp.result.isError ?? false).toBe(false);
-
-      const payload = JSON.parse(toolResp.result.content[0].text) as {
-        organization: { plan: string };
-        subscription: { credits_remaining: number };
-      };
-      expect(payload.organization.plan).toBe("trial");
-      expect(payload.subscription.credits_remaining).toBe(0);
-    } finally {
-      clearTimeout(killTimer);
-      proc.kill();
-    }
+    const payload = JSON.parse(result.content[0].text) as {
+      organization: { plan: string };
+      subscription: { credits_remaining: number };
+    };
+    expect(payload.organization.plan).toBe("trial");
+    expect(payload.subscription.credits_remaining).toBe(0);
   });
 });
 
@@ -346,71 +303,26 @@ describe("bin-stdio subprocess — null apiKey (no LOOKUP_API_KEY env var)", () 
  * stdio transport — not a bug in `bin-stdio.ts`. Verified by sending a bad
  * line then a valid `initialize`: the bad line produces no stdout output, and
  * the valid request is processed normally. Pinned by the test below so any
- * future SDK upgrade that changes this is noticed.
+ * future SDK upgrade that changes this is noticed. (Recorded as Observation 2
+ * in docs/TEST_FINDINGS.md.)
  */
 describe("bin-stdio subprocess — malformed stdin input", () => {
   it("silently discards a non-JSON line and continues to serve valid requests", async () => {
-    const proc = Bun.spawn(["bun", "--preload", join(import.meta.dir, "../_setup.ts"), BIN_PATH], {
-      stdin: "pipe",
-      stdout: "pipe",
-      stderr: "pipe",
-      env: { ...process.env, DB_PATH: ":memory:" },
+    // A raw stdin string: the first line is genuinely malformed bytes, the
+    // second a valid initialize. (Passing the bad line as an object would
+    // JSON-encode it into a *valid* JSON string and defeat the test — hence
+    // the `{ raw }` form.)
+    const [response] = await spawnAndReadLines({
+      stdin: { raw: "this is not json{{{\n" + JSON.stringify(initRequest(300)) + "\n" },
+      expectedLines: 1,
+      testLabel: "malformed stdin — silent discard",
     });
 
-    const killTimer = setTimeout(() => proc.kill(), SUBPROCESS_TIMEOUT_MS);
-
-    try {
-      // First line is deliberately malformed — must NOT produce a stdout line.
-      // Second line is a valid initialize — must produce a correct response.
-      proc.stdin.write(
-        "this is not json{{{\n" +
-          JSON.stringify({
-            jsonrpc: "2.0",
-            id: 300,
-            method: "initialize",
-            params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "t", version: "0" } },
-          }) +
-          "\n",
-      );
-      proc.stdin.flush();
-
-      // Read the first non-empty stdout line.
-      const reader = proc.stdout.getReader();
-      const decoder = new TextDecoder();
-      let buf = "";
-      let firstLine = "";
-
-      while (!firstLine) {
-        const { done, value } = await Promise.race([
-          reader.read(),
-          new Promise<{ done: true; value: undefined }>((_, rej) =>
-            setTimeout(() => rej(new Error("stdout read timeout")), SUBPROCESS_TIMEOUT_MS),
-          ),
-        ]);
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const nl = buf.indexOf("\n");
-        if (nl !== -1) {
-          firstLine = buf.slice(0, nl).trim();
-        }
-      }
-      reader.releaseLock();
-
-      // The first (and only) response must be the initialize answer —
-      // the bad line produced no output and the server kept running.
-      expect(firstLine.length).toBeGreaterThan(0);
-      const resp = JSON.parse(firstLine) as {
-        jsonrpc: string;
-        id: number;
-        result: { serverInfo: { name: string } };
-        error?: unknown;
-      };
-      expect(resp.id).toBe(300);
-      expect(resp.error).toBeUndefined();
-      expect(resp.result.serverInfo.name).toBe("openlookup");
-    } finally {
-      clearTimeout(killTimer);
-      proc.kill();
-    }
+    // The single response must be the initialize answer — the bad line
+    // produced no stdout output and the server kept running.
+    expect(response.id).toBe(300);
+    expect(response.error).toBeUndefined();
+    const result = response.result as { serverInfo: { name: string } };
+    expect(result.serverInfo.name).toBe("openlookup");
   });
 });
