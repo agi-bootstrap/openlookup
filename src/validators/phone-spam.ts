@@ -119,7 +119,7 @@ export function detectSpamHeuristics(phoneNumber: string): ValidatorOutput {
             : "Number appears clean.",
       business_rules: {
         sms_allowed: score < 50,
-        voice_allowed: score < 70,
+        voice_allowed: valid && score < 70,
         require_consent_verification: score >= 20,
       },
     },
