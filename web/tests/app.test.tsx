@@ -56,6 +56,16 @@ afterEach(() => vi.restoreAllMocks());
 // ---- public routes (no auth required) ----------------------------------
 
 describe("App routing — public routes", () => {
+  test("/ renders the marketing landing page", () => {
+    // `/` serves the public marketing page — it is not under AuthedLayout and
+    // does not redirect, so auth state is irrelevant here.
+    vi.stubGlobal("fetch", makeUnauthenticatedFetch());
+    renderWithProviders(<App />, { route: "/" });
+    expect(
+      screen.getByRole("heading", { name: /one open api for/i }),
+    ).toBeInTheDocument();
+  });
+
   test("/login renders LoginPage with 'Sign in' heading", () => {
     vi.stubGlobal("fetch", makeUnauthenticatedFetch());
     renderWithProviders(<App />, { route: "/login" });
@@ -78,14 +88,6 @@ describe("App routing — public routes", () => {
 // ---- authed routes with authenticated session --------------------------
 
 describe("App routing — authed routes (session present)", () => {
-  test("/ redirects to /dashboard, which renders Dashboard heading", async () => {
-    vi.stubGlobal("fetch", makeAuthenticatedFetch());
-    renderWithProviders(<App />, { route: "/" });
-    await waitFor(() =>
-      expect(screen.getByRole("heading", { name: /dashboard/i })).toBeInTheDocument(),
-    );
-  });
-
   test("/dashboard renders DashboardPage with 'Dashboard' heading", async () => {
     vi.stubGlobal("fetch", makeAuthenticatedFetch());
     renderWithProviders(<App />, { route: "/dashboard" });
@@ -156,13 +158,4 @@ describe("App routing — authed routes redirect to /login when unauthenticated"
     );
   });
 
-  test("/ (root) redirects to /login when unauthenticated", async () => {
-    // / first hits AuthedLayout (Navigate to /dashboard lives inside it);
-    // an unauthenticated useMe() makes the layout redirect to /login.
-    vi.stubGlobal("fetch", makeUnauthenticatedFetch());
-    renderWithProviders(<App />, { route: "/" });
-    await waitFor(() =>
-      expect(screen.getByRole("heading", { name: /sign in/i })).toBeInTheDocument(),
-    );
-  });
 });
