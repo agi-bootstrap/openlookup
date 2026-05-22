@@ -154,6 +154,40 @@ describe("validateIpRich — private IPv4 (192.168.1.1, RFC 1918)", () => {
     expect(r.insights.location.country).toBe("Private Network");
     expect(r.insights.location.city).toBeNull();
   });
+  // 1Lookup returns the full 8-key network and 11-key location blocks for
+  // private IPs too — captured in the private-ip case of
+  // comparison/reports/onelookup-2026-05-21T05-27-17-097Z.json. OpenLookup
+  // must return at least those keys ("return no less than 1Lookup"); geo
+  // values stay null because a private IP has no public geolocation.
+  it("returns every network and location key 1Lookup returns for a private IP", () => {
+    const networkKeys = [
+      "asn",
+      "isp",
+      "org",
+      "abuse_reports",
+      "asn_reputation",
+      "bandwidth_tier",
+      "botnet_probability",
+      "connection_stability",
+    ];
+    const locationKeys = [
+      "zip",
+      "city",
+      "region",
+      "country",
+      "district",
+      "latitude",
+      "timezone",
+      "continent",
+      "longitude",
+      "country_code",
+      "continent_code",
+    ];
+    const netKeys = Object.keys(r.insights.network as Record<string, unknown>);
+    const locKeys = Object.keys(r.insights.location as Record<string, unknown>);
+    for (const k of networkKeys) expect(netKeys).toContain(k);
+    for (const k of locationKeys) expect(locKeys).toContain(k);
+  });
   it("sets security block to benign values", () => {
     expect(r.insights.security).toEqual({
       spam_source: false,

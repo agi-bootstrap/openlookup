@@ -68,8 +68,33 @@ export async function validateIpRich(ip: string): Promise<ValidatorOutput> {
   if (isPrivateIp(ip)) {
     return {
       insights: {
-        network: { asn: null, isp: "Private Network", org: "Private Network" },
-        location: { country: "Private Network", country_code: "XX", city: null },
+        // Full 8-key network / 11-key location blocks — same shape 1Lookup
+        // returns for private IPs. Geo fields are null (a private IP has no
+        // public geolocation); reputation fields use the same conservative
+        // defaults as the public-IP path so the shape is uniform.
+        network: {
+          asn: null,
+          isp: "Private Network",
+          org: "Private Network",
+          abuse_reports: 0,
+          asn_reputation: "UNKNOWN",
+          bandwidth_tier: "STANDARD",
+          botnet_probability: 0,
+          connection_stability: "UNKNOWN",
+        },
+        location: {
+          zip: null,
+          city: null,
+          region: null,
+          country: "Private Network",
+          district: null,
+          latitude: null,
+          timezone: null,
+          continent: null,
+          longitude: null,
+          country_code: "XX",
+          continent_code: null,
+        },
         security: {
           spam_source: false,
           attack_source: false,
