@@ -32,7 +32,8 @@ describe("GET /api/v1/account — 1Lookup parity", () => {
     const json = (await res.json()) as { data: unknown };
     const actual = flattenPaths(json.data);
     const expected = (fixture as Record<string, string[]>).account;
-    const missing = expected.filter((p) => !actual.has(p));
+    expect(expected, "fixture has no account entry").toBeDefined();
+    const missing = (expected as string[]).filter((p) => !actual.has(p));
     expect(missing, "account is missing 1Lookup fields").toEqual([]);
   });
 

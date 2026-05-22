@@ -369,7 +369,7 @@ apiV1Route.get("/account", (c) => {
   const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
 
   // Usage is derived from the request log. Credits map 1:1 to 1Lookup tokens.
-  const usageSum = (where: string, params: unknown[]) =>
+  const usageSum = (where: string, params: (string | number | null)[]) =>
     db
       .query(
         `SELECT COUNT(*) AS n, COALESCE(SUM(cost), 0) AS c FROM request_log WHERE ${where}`,
