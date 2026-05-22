@@ -22,6 +22,8 @@ import { websiteContactsScraper } from "../validators/website-contacts-scraper";
 import { domainSeoIntelligence } from "../validators/domain-seo-intelligence";
 import { searchIntentLookup } from "../validators/search-intent-lookup";
 import { getOrgForKey, currentBalance, getPlanDefault } from "../lib/credits";
+import { hashApiKey } from "../middleware/apiKey";
+import { getDb } from "../lib/db";
 import { shapeBuilders } from "../onelookup/index";
 
 export const apiV1Route = new Hono();
@@ -324,30 +326,114 @@ apiV1Route.get("/account", (c) => {
   const auth = c.req.header("Authorization") ?? "";
   const plaintext = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   const org = getOrgForKey(plaintext);
+  const keyHash = plaintext ? hashApiKey(plaintext) : null;
+
   if (!org) {
     // Auth middleware already ran (so the key is valid) — but the key isn't
     // linked to an org yet. Return a synthetic trial-style response so
-    // existing keys keep working.
+    // existing keys keep working. Per D1 (superset) it carries both
+    // OpenLookup's native fields and 1Lookup's token-shaped fields.
     return c.json({
       success: true,
       data: {
-        organization: { id: null, name: "Unaffiliated", plan: "trial" },
-        subscription: { status: "trialing", credits_included: 100, credits_remaining: 100 },
+        user: { email: null },
+        organization: { id: null, name: "Unaffiliated", plan: "trial", active: true, created_at: null },
+        subscription: {
+          status: "trialing",
+          credits_included: 100,
+          credits_remaining: 100,
+          is_trial: true,
+          trial_end: null,
+          current_period_start: null,
+          current_period_end: null,
+          plan: { name: "trial", tokens_per_month: getPlanDefault("trial") },
+        },
+        tokens: {
+          subscription: { total: 100, used: 0, available: 100 },
+          rollover: 0,
+          purchased: 0,
+          total_available: 100,
+        },
+        usage: {
+          current_period: { lookups: 0, tokens_consumed: 0 },
+          all_time: { lookups: 0, tokens_consumed: 0 },
+        },
+        api_key: { id: keyHash, total_lookups: 0, total_tokens_consumed: 0 },
         api_keys: { active_count: 1 },
       },
     });
   }
+
   const balance = currentBalance(org.org_id);
+  const db = getDb();
+  const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
+
+  // Usage is derived from the request log. Credits map 1:1 to 1Lookup tokens.
+  const usageSum = (where: string, params: unknown[]) =>
+    db
+      .query(
+        `SELECT COUNT(*) AS n, COALESCE(SUM(cost), 0) AS c FROM request_log WHERE ${where}`,
+      )
+      .get(...params) as { n: number; c: number };
+  const period = usageSum("org_id = ? AND ts >= ?", [org.org_id, org.cycle_anchor]);
+  const allTime = usageSum("org_id = ?", [org.org_id]);
+  const byKey = keyHash ? usageSum("key_hash = ?", [keyHash]) : { n: 0, c: 0 };
+
+  // The org's owning web user, if the org was created through the web app.
+  const owner = db
+    .query(
+      `SELECT u.email AS email FROM users u
+       JOIN user_orgs uo ON uo.user_id = u.id
+       WHERE uo.org_id = ?
+       ORDER BY (uo.role = 'owner') DESC
+       LIMIT 1`,
+    )
+    .get(org.org_id) as { email: string } | undefined;
+
   return c.json({
     success: true,
     data: {
-      organization: { id: org.org_id, name: null, plan: org.plan },
+      user: { email: owner?.email ?? null },
+      organization: {
+        id: org.org_id,
+        name: null,
+        plan: org.plan,
+        active: true,
+        created_at: new Date(org.cycle_anchor).toISOString(),
+      },
       subscription: {
         status: "active",
         credits_included: org.credits_included,
         credits_remaining: balance,
         cycle_anchor: new Date(org.cycle_anchor).toISOString(),
         plan_credit_limit: getPlanDefault(org.plan),
+        is_trial: org.plan === "trial",
+        trial_end:
+          org.plan === "trial"
+            ? new Date(org.cycle_anchor + MONTH_MS).toISOString()
+            : null,
+        current_period_start: new Date(org.cycle_anchor).toISOString(),
+        current_period_end: new Date(org.cycle_anchor + MONTH_MS).toISOString(),
+        plan: { name: org.plan, tokens_per_month: getPlanDefault(org.plan) },
+      },
+      tokens: {
+        subscription: {
+          total: org.credits_included,
+          used: org.credits_included - balance,
+          available: balance,
+        },
+        rollover: 0,
+        purchased: 0,
+        total_available: balance,
+      },
+      usage: {
+        current_period: { lookups: period.n, tokens_consumed: period.c },
+        all_time: { lookups: allTime.n, tokens_consumed: allTime.c },
+      },
+      api_key: {
+        id: keyHash,
+        total_lookups: byKey.n,
+        total_tokens_consumed: byKey.c,
       },
       api_keys: { active_count: 1 },
     },
