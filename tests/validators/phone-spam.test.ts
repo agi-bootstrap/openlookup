@@ -301,12 +301,10 @@ describe("detectSpamHeuristics — invalid format", () => {
   it("disallows SMS (score >= 50)", () => {
     expect(r.recommendations.business_rules.sms_allowed).toBe(false);
   });
-  it("SUSPECTED BUG: voice_allowed=true for invalid number (score 60 < 70 threshold)", () => {
-    // The validator allows voice for any number scoring < 70, regardless of validity.
-    // An invalid number (unparseable format) cannot receive voice calls.
-    // Expected correct behavior: voice_allowed should be false when the number format is invalid.
-    // Current behavior: voice_allowed=true because score (60) < voice threshold (70).
-    expect(r.recommendations.business_rules.voice_allowed).toBe(true);
+  it("denies voice for an unparseable number", () => {
+    // An invalid number has no parseable format, so a voice call cannot be
+    // placed to it. voice_allowed must be false regardless of the spam score.
+    expect(r.recommendations.business_rules.voice_allowed).toBe(false);
   });
   it("sets null country and UNKNOWN line_type for unparseable input", () => {
     expect(r.insights.country).toBeNull();
