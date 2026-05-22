@@ -19,6 +19,7 @@ import { emailRoute } from "./routes/validate-email";
 import { ipRoute } from "./routes/validate-ip";
 import { apiV1Route } from "./routes/api-v1";
 import { discoveryRoute } from "./routes/discovery";
+import { demoRoute } from "./routes/demo";
 import { mcpRoute } from "./mcp/http-transport";
 import { geoIpReady } from "./validators/ip";
 import { mountSpa } from "./static";
@@ -114,6 +115,15 @@ app.route("/v1", v1);
 // apply equally. CORS uses the same allowlist. Responses use OpenLookup's
 // canonical envelope shape (success/data/{request,insights,classification,
 // metadata,recommendations,risk_assessment}).
+// Public, unauthenticated demo endpoint for the marketing site's live widget.
+// IP-rate-limited; scoped to phone/email/IP — pure format/metadata validators
+// with no paid feeds and no stored PII. Registered BEFORE /api/v1 so the
+// authed catch-all in apiV1Route never shadows /api/v1/demo/*.
+const demo = new Hono();
+demo.use("/*", ipRateLimit);
+demo.route("/", demoRoute);
+app.route("/api/v1/demo", demo);
+
 const apiV1 = new Hono();
 apiV1.use(
   "/*",
