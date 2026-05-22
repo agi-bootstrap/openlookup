@@ -11,7 +11,7 @@ import { flattenPaths } from "../../scripts/build-onelookup-fixture";
 import fixture from "../fixtures/onelookup-shapes.json";
 
 const LABEL = "paritytest";
-const TEST_KEY = `lk_${"5".repeat(48)}`;
+const TEST_KEY = `lk_${"ab".repeat(24)}`;
 
 // Endpoints excluded from the data-driven loop (see spec §6, §10):
 //   account       — account-specific shape, has its own dedicated test
@@ -62,9 +62,9 @@ describe("1Lookup parity — OpenLookup returns no less than 1Lookup", () => {
     });
   }
 
-  it("covers at least one endpoint once builders are registered", () => {
-    // Guard: the loop above is silent when the registry is empty. This test
-    // documents that state; it is informational, never failing.
-    expect(covered.length).toBeGreaterThanOrEqual(0);
+  // While the registry has no builders the for-loop above generates no cases;
+  // this keeps the file meaningful and guards the fixture the loop depends on.
+  it("the 1Lookup parity fixture is loaded and non-empty", () => {
+    expect(Object.keys(fixture as Record<string, string[]>).length).toBeGreaterThan(0);
   });
 });
