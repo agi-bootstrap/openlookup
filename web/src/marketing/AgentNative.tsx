@@ -52,9 +52,7 @@ export default function AgentNative() {
           <ul className="divide-y divide-line">
             {MCP_TOOLS.map((t) => (
               <li key={t} className="flex items-center gap-3 px-4 py-2.5">
-                <span className="text-accent" aria-hidden>
-                  ▸
-                </span>
+                <span className="h-1.5 w-1.5 shrink-0 bg-accent" aria-hidden />
                 <code className="font-mono text-sm text-fg">{t}</code>
                 <span className="ml-auto font-mono text-xs text-fg-faint">tool</span>
               </li>
