@@ -1,2 +1,4 @@
 [test]
 preload = "./tests/_setup.ts"
+coverageReporter = ["text", "lcov"]
+coverageSkipTestFiles = true
