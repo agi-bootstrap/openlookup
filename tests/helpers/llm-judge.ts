@@ -68,6 +68,71 @@ Output your structured verdict using the required JSON schema.`;
 }
 
 // ---------------------------------------------------------------------------
+// Production rubrics — SINGLE SOURCE OF TRUTH.
+//
+// These are the exact rubrics used by the coherence + doc-accuracy test
+// suites AND by the calibration suite. Calibration must measure the same
+// judge production uses, so all three test files import these constants —
+// never inline their own copy. Editing a rubric here updates every consumer.
+// ---------------------------------------------------------------------------
+
+/** Rubric for response internal-consistency / semantic-appropriateness judging. */
+export const COHERENCE_RUBRIC = rubricText(`
+1. INTERNAL CONSISTENCY: The response is internally consistent.
+   - If success is true, the data object must be present and non-empty.
+   - If success is false, the error object must be present with message, code, and type.
+   - fraud_score and risk_level must agree: HIGH risk requires fraud_score >= 60; LOW risk
+     requires fraud_score <= 30; MEDIUM is between 30 and 70.
+   - primary_action must match risk_level: APPROVE for LOW, REVIEW for MEDIUM, BLOCK for HIGH.
+     Exceptions must be explicitly justified by risk_factors.
+
+2. SEMANTIC APPROPRIATENESS: The response is appropriate for the input.
+   - A format-invalid input (e.g. "not-a-phone") must return success:false with code
+     VALIDATION_FAILED, NOT a success:true response.
+   - A valid well-formed input that passes parsing must return success:true with data.
+   - Missing Authorization header must return success:false with code UNAUTHORIZED.
+
+3. USER_MESSAGE ALIGNMENT: recommendations.user_message must not contradict
+   recommendations.primary_action. If primary_action is BLOCK, user_message must
+   not say the input "appears valid" or "safe".
+
+4. CLASSIFICATION SIGNALS: classification fields must align with risk signals.
+   - is_disposable:true must NOT result in APPROVE without explicit explanation.
+   - is_role_based:true must raise risk at least to MEDIUM.
+   - PRIVATE_NETWORK service_type must only appear for RFC1918/loopback/link-local IPs.
+
+Score FAIL if any of the above is violated, even partially.
+`);
+
+/** Rubric for documentation-vs-observed-behavior judging. */
+export const DOC_ACCURACY_RUBRIC = rubricText(`
+You are comparing an API documentation excerpt against an actual observed request+response.
+
+Judge whether the documentation ACCURATELY describes the observed behavior.
+
+1. STATUS CODE ACCURACY: If the doc says a certain condition produces a given HTTP status
+   code (e.g. "format-invalid returns 400"), verify the observed response status matches.
+   Mismatch → FAIL.
+
+2. ENVELOPE SHAPE: If the doc specifies the response envelope shape (fields like data,
+   insights, classification, metadata, recommendations, risk_assessment), verify those
+   top-level fields are present in the observed response. Missing documented fields → FAIL.
+
+3. ERROR FORMAT: If the doc says errors include {message, code, type}, verify all three
+   are present in error responses. Missing field → FAIL.
+
+4. SPECIFIC CLAIMS: If the doc makes a specific claim (e.g. "data_sources includes
+   heuristic-only", "PRIVATE_NETWORK for private IPs"), verify that claim holds in the
+   observed response. Unverifiable claim is ambiguous → score FAIL per leniency rules.
+
+5. EXTRA UNDOCUMENTED FIELDS: Presence of extra fields NOT in the doc is acceptable —
+   do NOT fail for that. Only fail if DOCUMENTED fields are absent or DOCUMENTED behavior
+   contradicts observed behavior.
+
+Score PASS only if ALL claims in the doc that are observable in the response are verified.
+`);
+
+// ---------------------------------------------------------------------------
 // Core judge call
 // ---------------------------------------------------------------------------
 

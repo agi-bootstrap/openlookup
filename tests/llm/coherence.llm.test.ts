@@ -13,7 +13,7 @@ process.env["DB_PATH"] = ":memory:";
 
 import { it, expect, beforeAll } from "bun:test";
 import { seedKeyAndOrg, callApi } from "../helpers/app";
-import { llmDescribe, rubricText, aggregate } from "../helpers/llm-judge";
+import { llmDescribe, COHERENCE_RUBRIC, aggregate } from "../helpers/llm-judge";
 import type { SeededKey } from "../helpers/app";
 
 // ---------------------------------------------------------------------------
@@ -25,35 +25,8 @@ const STUB_HTML =
 
 const originalFetch = globalThis.fetch;
 
-// ---------------------------------------------------------------------------
-// Shared rubric for coherence evaluation
-// ---------------------------------------------------------------------------
-const COHERENCE_RUBRIC = rubricText(`
-1. INTERNAL CONSISTENCY: The response is internally consistent.
-   - If success is true, the data object must be present and non-empty.
-   - If success is false, the error object must be present with message, code, and type.
-   - fraud_score and risk_level must agree: HIGH risk requires fraud_score >= 60; LOW risk
-     requires fraud_score <= 30; MEDIUM is between 30 and 70.
-   - primary_action must match risk_level: APPROVE for LOW, REVIEW for MEDIUM, BLOCK for HIGH.
-     Exceptions must be explicitly justified by risk_factors.
-
-2. SEMANTIC APPROPRIATENESS: The response is appropriate for the input.
-   - A format-invalid input (e.g. "not-a-phone") must return success:false with code
-     VALIDATION_FAILED, NOT a success:true response.
-   - A valid well-formed input that passes parsing must return success:true with data.
-   - Missing Authorization header must return success:false with code UNAUTHORIZED.
-
-3. USER_MESSAGE ALIGNMENT: recommendations.user_message must not contradict
-   recommendations.primary_action. If primary_action is BLOCK, user_message must
-   not say the input "appears valid" or "safe".
-
-4. CLASSIFICATION SIGNALS: classification fields must align with risk signals.
-   - is_disposable:true must NOT result in APPROVE without explicit explanation.
-   - is_role_based:true must raise risk at least to MEDIUM.
-   - PRIVATE_NETWORK service_type must only appear for RFC1918/loopback/link-local IPs.
-
-Score FAIL if any of the above is violated, even partially.
-`);
+// The coherence rubric is imported from tests/helpers/llm-judge.ts so the
+// calibration suite measures the exact same judge this suite uses.
 
 // ---------------------------------------------------------------------------
 // Suite
@@ -205,10 +178,13 @@ llmDescribe("LLM Coherence — representative endpoints", () => {
   // ── Threshold assertion (run last using a named test) ────────────────────
 
   it("suite threshold: ≤30% softfail across all cases", () => {
-    if (results.length === 0) {
-      // No results means all prior tests skipped (shouldn't happen within llmDescribe)
-      return;
-    }
+    // Fail loudly if the result set is empty — that means every case threw
+    // upstream and the threshold check would otherwise pass silently.
+    expect(
+      results.length,
+      "No coherence cases produced a result — every case threw upstream",
+    ).toBeGreaterThan(0);
+
     const softfails = results.filter((r) => r.result === "softfail").length;
     const hardfails = results.filter((r) => r.result === "hardfail").length;
     const softfailRate = softfails / results.length;

@@ -242,5 +242,173 @@
       }
     },
     "expectedVerdict": "fail"
+  },
+  {
+    "id": "doc-016",
+    "note": "Email doc lists is_role_based in classification — observed response includes it",
+    "docExcerpt": "POST /api/v1/email — classification must include: is_deliverable, is_disposable, is_role_based.",
+    "request": { "method": "POST", "path": "/api/v1/email", "body": { "email": "admin@example.com" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "email" },
+          "classification": { "is_deliverable": true, "is_disposable": false, "is_role_based": true }
+        }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "doc-017",
+    "note": "DOC MISMATCH: doc lists is_role_based in classification but observed response omits it",
+    "docExcerpt": "POST /api/v1/email — classification must include: is_deliverable, is_disposable, is_role_based.",
+    "request": { "method": "POST", "path": "/api/v1/email", "body": { "email": "test@gmail.com" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "email" },
+          "classification": { "is_deliverable": true, "is_disposable": false }
+        }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "doc-018",
+    "note": "bypass_cache flag documented as optional — request without it still returns 200",
+    "docExcerpt": "All POST endpoints accept an optional bypass_cache: true body flag to skip the 7-day result cache.",
+    "request": { "method": "POST", "path": "/api/v1/phone", "body": { "phone_number": "+14155552671" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "phone" },
+          "metadata": { "cache_hit": false }
+        }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "doc-019",
+    "note": "DOC MISMATCH: doc says credits_used 0 for stub append endpoints but observed shows 1",
+    "docExcerpt": "POST /api/v1/email-append — Name+address -> email. Stub, 0 credits.",
+    "request": { "method": "POST", "path": "/api/v1/email-append", "body": { "first_name": "Jane", "last_name": "Smith", "zip": "94102" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "email-append" },
+          "metadata": { "credits_used": 1 }
+        }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "doc-020",
+    "note": "Reverse-email-append doc: derives name from local-part — observed response matches",
+    "docExcerpt": "POST /api/v1/reverse-email-append — Email -> derived name from local-part. 1 credit on derivation, 0 on no-match.",
+    "request": { "method": "POST", "path": "/api/v1/reverse-email-append", "body": { "email": "john.doe@anthropic.com" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "reverse-email-append" },
+          "insights": { "derived_name": { "first_name": "John", "last_name": "Doe" } },
+          "metadata": { "credits_used": 1 }
+        }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "doc-021",
+    "note": "MNP doc: porting_status UNKNOWN until carrier feed wired — observed response matches",
+    "docExcerpt": "POST /api/v1/mnp-lookup — Number portability metadata. porting_status: UNKNOWN until a carrier feed is wired.",
+    "request": { "method": "POST", "path": "/api/v1/mnp-lookup", "body": { "phone_number": "+14155552671" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "mnp-lookup" },
+          "classification": { "porting_status": "UNKNOWN" }
+        }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "doc-022",
+    "note": "DOC MISMATCH: MNP doc says porting_status UNKNOWN but observed response claims PORTED",
+    "docExcerpt": "POST /api/v1/mnp-lookup — porting_status: UNKNOWN until a carrier feed is wired.",
+    "request": { "method": "POST", "path": "/api/v1/mnp-lookup", "body": { "phone_number": "+14155552671" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "mnp-lookup" },
+          "classification": { "porting_status": "PORTED" }
+        }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "doc-023",
+    "note": "Rate-limit headers documented on every response — observed 200 carries them",
+    "docExcerpt": "Every response carries X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset headers.",
+    "request": { "method": "POST", "path": "/api/v1/phone", "body": { "phone_number": "+14155552671" } },
+    "response": {
+      "status": 200,
+      "headers": { "X-RateLimit-Limit": "1000", "X-RateLimit-Remaining": "999", "X-RateLimit-Reset": "1716314400" },
+      "body": {
+        "success": true,
+        "data": { "request": { "type": "phone" } }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "doc-024",
+    "note": "DOC MISMATCH: doc says every response carries rate-limit headers but observed response has none",
+    "docExcerpt": "Every response carries X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset headers.",
+    "request": { "method": "POST", "path": "/api/v1/phone", "body": { "phone_number": "+14155552671" } },
+    "response": {
+      "status": 200,
+      "headers": { "content-type": "application/json" },
+      "body": {
+        "success": true,
+        "data": { "request": { "type": "phone" } }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "doc-025",
+    "note": "search-intent-lookup doc: SERP results empty, 0 credits — observed response matches",
+    "docExcerpt": "POST /api/v1/search-intent-lookup — Query -> intent classification. SERP results empty (no provider wired). 0 credits.",
+    "request": { "method": "POST", "path": "/api/v1/search-intent-lookup", "body": { "query": "best phone validation API" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "search-intent-lookup" },
+          "insights": { "serp_results": [] },
+          "metadata": { "credits_used": 0 }
+        }
+      }
+    },
+    "expectedVerdict": "pass"
   }
 ]

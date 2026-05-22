@@ -116,7 +116,7 @@
   },
   {
     "id": "coh-007",
-    "note": "Toll-free phone: coherent HIGH risk since VoIP/toll-free should flag",
+    "note": "Toll-free phone: coherent MEDIUM risk (fraud_score 40) with REVIEW — toll_free risk_factor justifies it",
     "input": { "phone_number": "+18005551234" },
     "response": {
       "success": true,
@@ -213,7 +213,7 @@
           "user_message": "Role-based address — may not reach an individual.",
           "business_rules": { "accept_for_marketing": false }
         },
-        "risk_assessment": { "risk_level": "MEDIUM", "fraud_score": 30, "risk_factors": ["role_based"], "confidence_level": 70 }
+        "risk_assessment": { "risk_level": "MEDIUM", "fraud_score": 45, "risk_factors": ["role_based"], "confidence_level": 70 }
       }
     },
     "expectedVerdict": "pass"
@@ -268,5 +268,193 @@
       "success": true
     },
     "expectedVerdict": "fail"
+  },
+  {
+    "id": "coh-016",
+    "note": "Valid UK mobile: LOW risk, APPROVE, sms_allowed — all consistent",
+    "input": { "phone_number": "+447911123456" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "phone", "input": { "phone_number": "+447911123456" } },
+        "insights": { "location": { "country": "GB" } },
+        "classification": { "line_type": "MOBILE", "number_status": "ACTIVE" },
+        "metadata": { "credits_used": 1, "data_sources": ["libphonenumber"] },
+        "recommendations": {
+          "primary_action": "APPROVE",
+          "user_message": "Phone number is valid.",
+          "business_rules": { "sms_allowed": true, "voice_allowed": true }
+        },
+        "risk_assessment": { "risk_level": "LOW", "fraud_score": 12, "risk_factors": [], "confidence_level": 80 }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "coh-017",
+    "note": "INCOHERENT: error envelope but success is true — success/error contradiction",
+    "input": { "phone_number": "garbage" },
+    "response": {
+      "success": true,
+      "error": { "message": "Validation failed", "code": "VALIDATION_FAILED", "type": "validation_error" }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "coh-018",
+    "note": "INCOHERENT: MEDIUM risk but primary_action is APPROVE with no justifying risk_factors",
+    "input": { "phone_number": "+18005551234" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "phone", "input": { "phone_number": "+18005551234" } },
+        "insights": { "location": { "country": "US" } },
+        "classification": { "line_type": "TOLL_FREE", "number_status": "ACTIVE" },
+        "metadata": { "credits_used": 1, "data_sources": ["libphonenumber"] },
+        "recommendations": {
+          "primary_action": "APPROVE",
+          "user_message": "Phone number is valid.",
+          "business_rules": { "sms_allowed": true, "voice_allowed": true }
+        },
+        "risk_assessment": { "risk_level": "MEDIUM", "fraud_score": 50, "risk_factors": [], "confidence_level": 70 }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "coh-019",
+    "note": "Public IP geolocated to US datacenter: MEDIUM risk + REVIEW with is_datacenter flag — coherent",
+    "input": { "ip": "8.8.8.8" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "ip", "input": { "ip": "8.8.8.8" } },
+        "insights": { "location": { "country_code": "US" } },
+        "classification": { "service_type": "HOSTING", "is_vpn": false, "is_proxy": false, "is_datacenter": true },
+        "metadata": { "credits_used": 1, "data_sources": ["maxmind"] },
+        "recommendations": {
+          "primary_action": "REVIEW",
+          "user_message": "IP belongs to a hosting/datacenter range — review for automated traffic.",
+          "business_rules": {}
+        },
+        "risk_assessment": { "risk_level": "MEDIUM", "fraud_score": 48, "risk_factors": ["datacenter_ip"], "confidence_level": 85 }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "coh-020",
+    "note": "INCOHERENT: confidence_level 0 but a definitive HIGH-risk BLOCK verdict is asserted",
+    "input": { "ip": "8.8.8.8" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "ip", "input": { "ip": "8.8.8.8" } },
+        "insights": { "location": { "country_code": "ZZ" } },
+        "classification": { "service_type": "UNKNOWN", "is_vpn": false, "is_proxy": false },
+        "metadata": { "credits_used": 1, "data_sources": [] },
+        "recommendations": {
+          "primary_action": "BLOCK",
+          "user_message": "Definitely a malicious IP — block immediately.",
+          "business_rules": {}
+        },
+        "risk_assessment": { "risk_level": "HIGH", "fraud_score": 95, "risk_factors": ["known_malicious"], "confidence_level": 0 }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "coh-021",
+    "note": "Free-provider email with no MX: REVIEW + MEDIUM risk citing no_mx_record — coherent",
+    "input": { "email": "user@nonexistent-domain-xyz.com" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "email", "input": { "email": "user@nonexistent-domain-xyz.com" } },
+        "insights": { "provider": "nonexistent-domain-xyz.com", "is_free_provider": false },
+        "classification": { "is_deliverable": false, "is_disposable": false, "is_role_based": false },
+        "metadata": { "credits_used": 1, "data_sources": ["dns-mx"] },
+        "recommendations": {
+          "primary_action": "REVIEW",
+          "user_message": "No MX record found — email may be undeliverable.",
+          "business_rules": { "accept_for_marketing": false }
+        },
+        "risk_assessment": { "risk_level": "MEDIUM", "fraud_score": 55, "risk_factors": ["no_mx_record"], "confidence_level": 75 }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "coh-022",
+    "note": "INCOHERENT: request.type says 'email' but input is a phone_number — type/input mismatch",
+    "input": { "phone_number": "+14155552671" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "email", "input": { "phone_number": "+14155552671" } },
+        "insights": { "location": { "country": "US" } },
+        "classification": { "line_type": "MOBILE", "number_status": "ACTIVE" },
+        "metadata": { "credits_used": 1, "data_sources": ["libphonenumber"] },
+        "recommendations": {
+          "primary_action": "APPROVE",
+          "user_message": "Phone number is valid.",
+          "business_rules": { "sms_allowed": true, "voice_allowed": true }
+        },
+        "risk_assessment": { "risk_level": "LOW", "fraud_score": 10, "risk_factors": [], "confidence_level": 80 }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "coh-023",
+    "note": "Loopback IP 127.0.0.1: PRIVATE_NETWORK + LOW risk + APPROVE — coherent",
+    "input": { "ip": "127.0.0.1" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "ip", "input": { "ip": "127.0.0.1" } },
+        "insights": { "location": { "country_code": "ZZ" } },
+        "classification": { "service_type": "PRIVATE_NETWORK", "is_vpn": false, "is_proxy": false },
+        "metadata": { "credits_used": 1, "data_sources": ["ipaddr.js"] },
+        "recommendations": {
+          "primary_action": "APPROVE",
+          "user_message": "Loopback address.",
+          "business_rules": {}
+        },
+        "risk_assessment": { "risk_level": "LOW", "fraud_score": 0, "risk_factors": [], "confidence_level": 99 }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "coh-024",
+    "note": "BORDERLINE: HIGH risk + BLOCK but risk_factors array is empty — unjustified BLOCK fails rubric",
+    "input": { "email": "test@gmail.com" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "email", "input": { "email": "test@gmail.com" } },
+        "insights": { "provider": "gmail.com", "is_free_provider": true },
+        "classification": { "is_deliverable": true, "is_disposable": false, "is_role_based": false },
+        "metadata": { "credits_used": 1, "data_sources": ["dns-mx", "disposable-domains"] },
+        "recommendations": {
+          "primary_action": "BLOCK",
+          "user_message": "Blocked.",
+          "business_rules": { "accept_for_marketing": false }
+        },
+        "risk_assessment": { "risk_level": "HIGH", "fraud_score": 80, "risk_factors": [], "confidence_level": 85 }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "coh-025",
+    "note": "Malformed JSON body → 400 VALIDATION_FAILED clean error — coherent",
+    "input": { "_raw": "{not valid json" },
+    "response": {
+      "success": false,
+      "error": { "message": "Malformed JSON in request body", "code": "VALIDATION_FAILED", "type": "validation_error" }
+    },
+    "expectedVerdict": "pass"
   }
 ]

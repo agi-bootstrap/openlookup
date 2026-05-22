@@ -8,7 +8,12 @@
  */
 
 import { it, expect } from "bun:test";
-import { llmDescribe, rubricText, judge } from "../helpers/llm-judge";
+import {
+  llmDescribe,
+  judge,
+  COHERENCE_RUBRIC,
+  DOC_ACCURACY_RUBRIC,
+} from "../helpers/llm-judge";
 import coherenceCases from "./gold/coherence-cases.json";
 import docCases from "./gold/doc-cases.json";
 
@@ -33,58 +38,10 @@ interface GoldDocCase {
   expectedVerdict: "pass" | "fail";
 }
 
-// ---------------------------------------------------------------------------
-// Rubrics (same as main suites for calibration consistency)
-// ---------------------------------------------------------------------------
-
-const COHERENCE_RUBRIC = rubricText(`
-1. INTERNAL CONSISTENCY: The response is internally consistent.
-   - If success is true, the data object must be present and non-empty.
-   - If success is false, the error object must be present with message, code, and type.
-   - fraud_score and risk_level must agree: HIGH risk requires fraud_score >= 60; LOW risk
-     requires fraud_score <= 30; MEDIUM is between 30 and 70.
-   - primary_action must match risk_level: APPROVE for LOW, REVIEW for MEDIUM, BLOCK for HIGH.
-
-2. SEMANTIC APPROPRIATENESS: The response is appropriate for the input.
-   - A format-invalid input must return success:false with code VALIDATION_FAILED.
-   - Missing Authorization header must return success:false with code UNAUTHORIZED.
-
-3. USER_MESSAGE ALIGNMENT: recommendations.user_message must not contradict
-   recommendations.primary_action. If primary_action is BLOCK, user_message must
-   not say the input "appears valid" or "safe".
-
-4. CLASSIFICATION SIGNALS: classification fields must align with risk signals.
-   - is_disposable:true must NOT result in APPROVE without explicit explanation.
-   - is_role_based:true must raise risk at least to MEDIUM.
-   - PRIVATE_NETWORK service_type must only appear for RFC1918/loopback/link-local IPs.
-
-Score FAIL if any of the above is violated, even partially.
-`);
-
-const DOC_ACCURACY_RUBRIC = rubricText(`
-You are comparing an API documentation excerpt against an actual observed request+response.
-
-Judge whether the documentation ACCURATELY describes the observed behavior.
-
-1. STATUS CODE ACCURACY: If the doc says a certain condition produces a given HTTP status
-   code, verify the observed response status matches. Mismatch → FAIL.
-
-2. ENVELOPE SHAPE: If the doc specifies the response envelope shape (fields like data,
-   insights, classification, metadata, recommendations, risk_assessment), verify those
-   top-level fields are present in the observed response. Missing documented fields → FAIL.
-
-3. ERROR FORMAT: If the doc says errors include {message, code, type}, verify all three
-   are present in error responses. Missing field → FAIL.
-
-4. SPECIFIC CLAIMS: If the doc makes a specific claim (e.g. "data_sources includes
-   heuristic-only", "PRIVATE_NETWORK for private IPs"), verify that claim holds in the
-   observed response. Unverifiable claim → FAIL per leniency rules.
-
-5. EXTRA UNDOCUMENTED FIELDS: Presence of extra fields NOT in the doc is acceptable.
-   Only fail if DOCUMENTED fields are absent or DOCUMENTED behavior contradicts observation.
-
-Score PASS only if ALL claims in the doc that are observable in the response are verified.
-`);
+// Rubrics: COHERENCE_RUBRIC and DOC_ACCURACY_RUBRIC are imported from
+// tests/helpers/llm-judge.ts — the same constants the coherence and
+// doc-accuracy suites use. Calibration MUST measure the exact production
+// judge, so the rubrics are never re-inlined here.
 
 // ---------------------------------------------------------------------------
 // Cohen's Kappa computation

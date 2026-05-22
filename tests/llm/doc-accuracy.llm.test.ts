@@ -12,7 +12,7 @@ process.env["DB_PATH"] = ":memory:";
 
 import { it, expect, beforeAll } from "bun:test";
 import { seedKeyAndOrg, callApi } from "../helpers/app";
-import { llmDescribe, rubricText, aggregate } from "../helpers/llm-judge";
+import { llmDescribe, DOC_ACCURACY_RUBRIC, aggregate } from "../helpers/llm-judge";
 import type { SeededKey } from "../helpers/app";
 
 // ---------------------------------------------------------------------------
@@ -66,35 +66,8 @@ const DOC_EXCERPTS: Record<string, string> = {
   ].join(" "),
 };
 
-// ---------------------------------------------------------------------------
-// Rubric
-// ---------------------------------------------------------------------------
-const DOC_ACCURACY_RUBRIC = rubricText(`
-You are comparing an API documentation excerpt against an actual observed request+response.
-
-Judge whether the documentation ACCURATELY describes the observed behavior.
-
-1. STATUS CODE ACCURACY: If the doc says a certain condition produces a given HTTP status
-   code (e.g. "format-invalid returns 400"), verify the observed response status matches.
-   Mismatch → FAIL.
-
-2. ENVELOPE SHAPE: If the doc specifies the response envelope shape (fields like data,
-   insights, classification, metadata, recommendations, risk_assessment), verify those
-   top-level fields are present in the observed response. Missing documented fields → FAIL.
-
-3. ERROR FORMAT: If the doc says errors include {message, code, type}, verify all three
-   are present in error responses. Missing field → FAIL.
-
-4. SPECIFIC CLAIMS: If the doc makes a specific claim (e.g. "data_sources includes
-   heuristic-only", "PRIVATE_NETWORK for private IPs"), verify that claim holds in the
-   observed response. Unverifiable claim is ambiguous → score FAIL per leniency rules.
-
-5. EXTRA UNDOCUMENTED FIELDS: Presence of extra fields NOT in the doc is acceptable —
-   do NOT fail for that. Only fail if DOCUMENTED fields are absent or DOCUMENTED behavior
-   contradicts observed behavior.
-
-Score PASS only if ALL claims in the doc that are observable in the response are verified.
-`);
+// The doc-accuracy rubric is imported from tests/helpers/llm-judge.ts so the
+// calibration suite measures the exact same judge this suite uses.
 
 // ---------------------------------------------------------------------------
 // Suite
@@ -276,7 +249,12 @@ llmDescribe("LLM Doc Accuracy — endpoint documentation vs observed behavior", 
   // ── Threshold assertion ───────────────────────────────────────────────────
 
   it("suite threshold: ≤30% softfail across all cases", () => {
-    if (results.length === 0) return;
+    // Fail loudly if the result set is empty — that means every case threw
+    // upstream and the threshold check would otherwise pass silently.
+    expect(
+      results.length,
+      "No doc-accuracy cases produced a result — every case threw upstream",
+    ).toBeGreaterThan(0);
 
     const softfails = results.filter((r) => r.result === "softfail").length;
     const hardfails = results.filter((r) => r.result === "hardfail").length;
