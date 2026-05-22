@@ -10,7 +10,7 @@
     "test": "bun test tests/validators tests/middleware tests/routes tests/lib tests/onelookup tests/property",
     "test:integration": "bun test tests/integration",
     "test:all": "bun test tests/server.test.ts tests/validators tests/middleware tests/routes tests/lib tests/onelookup tests/integration tests/mcp tests/property",
-    "test:coverage": "bun test --coverage tests/server.test.ts tests/validators tests/middleware tests/routes tests/lib tests/integration tests/mcp tests/property",
+    "test:coverage": "bun test --coverage tests/server.test.ts tests/validators tests/middleware tests/routes tests/lib tests/onelookup tests/integration tests/mcp tests/property",
     "test:llm": "bun test tests/llm",
     "test:mutation": "bunx stryker run",
     "lint:openapi": "bun run scripts/lint-openapi.ts",
