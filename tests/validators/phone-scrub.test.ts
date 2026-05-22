@@ -155,30 +155,16 @@ describe("scrubPhone — invalid phone number", () => {
   });
 });
 
-// TCPA unsafe due to high spam score: PREMIUM_RATE US number
-// (Premium-rate numbers cause tcpaSafe=false via lineType===PREMIUM_RATE)
-describe("scrubPhone — PREMIUM_RATE number, tcpa_safe=false", () => {
-  // +12344567890 is a made-up number; use a real premium-rate prefix if needed.
-  // Actually, let's use the lineType===PREMIUM_RATE branch trigger:
-  // tcpaSafe = valid && lineType !== 'PREMIUM_RATE' && spamRisk < 50
-  // For a valid number that IS premium_rate → tcpaSafe = false
-  // The spam validator also adds +50 for PREMIUM_RATE → score=50 → risk HIGH
-  // We'll use a known GB premium rate number: +448454647 (09 numbers in UK)
-  // Use +449098765432 (UK premium) — but libphonenumber may reject it.
-  // Instead: let's verify via the valid NANP number but note this branch only
-  // triggers with an actual premium rate line type. For coverage, assert the
-  // classification/action shape for an invalid path instead.
-  // We cover the classification.action = DO_NOT_CALL through the invalid test above.
-  // The PREMIUM_RATE branch in tcpaSafe is: valid && lineType !== 'PREMIUM_RATE'
-  // Without a real premium-rate number we document this with a comment.
-  // The risk_level=MEDIUM path: tcpaSafe=false but spamRisk < 50 (0-49)
-  // This is only reachable if a number is valid but premium-rate (spam adds 50).
-  // Skip — covered by characterization.
-
-  // For a valid FIXED_LINE_OR_MOBILE (spamRisk=0, tcpaSafe=true):
+// The PREMIUM_RATE branch of tcpaSafe is not testable without a real
+// premium-rate number that libphonenumber-js accepts; this block covers a
+// valid GB fixed-line (non-premium, low spam) which stays tcpa_safe.
+describe("scrubPhone — valid GB fixed-line, non-premium, tcpa_safe=true", () => {
   const r = scrubPhone("+441132960000"); // UK landline
   it("marks valid_format true for a valid GB fixed line", () => {
     expect(r.insights.scrub_result.valid_format).toBe(true);
+  });
+  it("reports line_type as FIXED_LINE", () => {
+    expect(r.insights.scrub_result.line_type).toBe("FIXED_LINE");
   });
   it("sets tcpa_safe_to_call true for a valid non-premium line with low spam", () => {
     expect(r.insights.scrub_result.tcpa_safe_to_call).toBe(true);
@@ -189,16 +175,14 @@ describe("scrubPhone — PREMIUM_RATE number, tcpa_safe=false", () => {
   });
 });
 
-// risk_level MEDIUM branch: tcpaSafe=false && spamRisk < 50
-// This is only reached when valid=true but lineType===PREMIUM_RATE (spam adds 50 → score=50, not <50).
-// Actually MEDIUM needs: !tcpaSafe && spamRisk < 50.
-// tcpaSafe = valid && lineType !== 'PREMIUM_RATE' && spamRisk < 50
-// If valid=true, lineType===PREMIUM_RATE → tcpaSafe=false; spamRisk via spam = 50 (≥50 → HIGH).
-// So MEDIUM risk_level is unreachable in the current implementation.
-// We document this: the branch `spamRisk >= 50 ? "HIGH" : "MEDIUM"` only matters
-// when !tcpaSafe but spamRisk < 50. The only way to be !tcpaSafe with spamRisk<50 is
-// lineType===PREMIUM_RATE, but that also triggers +50 spam → spamRisk=50 (=HIGH).
-// Therefore risk_level=MEDIUM is effectively unreachable. This is a potential dead branch.
+describe.skip("scrubPhone — risk_level MEDIUM branch (effectively unreachable)", () => {
+  // risk_level=MEDIUM requires !tcpaSafe && spamRisk < 50.
+  // tcpaSafe = valid && lineType !== 'PREMIUM_RATE' && spamRisk < 50.
+  // The only way to be !tcpaSafe with spamRisk < 50 is lineType===PREMIUM_RATE,
+  // but PREMIUM_RATE also adds +50 spam → spamRisk=50 → HIGH, not MEDIUM.
+  // So the `spamRisk >= 50 ? "HIGH" : "MEDIUM"` MEDIUM arm is a dead branch.
+  it.skip("documented: no input reaches risk_level MEDIUM", () => {});
+});
 
 // ─── Characterization layer ──────────────────────────────────────────────────
 

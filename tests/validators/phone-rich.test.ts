@@ -246,22 +246,63 @@ describe("validatePhoneRich — parsed but invalid number (country-specific inva
   });
 });
 
-// VOIP-specific behavior: voip_detected=true, burner_probability=30
-// We need an actual VOIP number — US VOIP range is hard to test without real data.
-// Use a known approach: the TYPE_TO_LINE mapping covers VOIP.
-// We'll test the mapping itself is correct for valid numbers:
+// GB 056-range: +445600654321 → VOIP type → mappedType=VOIP, isMobile=false
+// Exercises the VOIP-specific risk_indicators branch (phone-rich.ts:133-135).
+describe("validatePhoneRich — valid VOIP number (GB 056 range)", () => {
+  const r = validatePhoneRich("+445600654321");
+
+  it("does not set invalid flag", () => {
+    expect(r.invalid).toBeUndefined();
+  });
+  it("maps VOIP line type to VOIP", () => {
+    expect(r.classification.line_type).toBe("VOIP");
+  });
+  it("sets service_type to VOIP", () => {
+    expect(r.classification.service_type).toBe("VOIP");
+  });
+  it("sets carrier_type to UNKNOWN (VOIP is not mobile)", () => {
+    expect(r.classification.carrier_type).toBe("UNKNOWN");
+  });
+  it("sets voip_detected to true for a VOIP number", () => {
+    expect(r.insights.risk_indicators.voip_detected).toBe(true);
+  });
+  it("sets burner_probability to 30 for a VOIP number", () => {
+    expect(r.insights.risk_indicators.burner_probability).toBe(30);
+  });
+  it("keeps shared_usage and recent_activation false for VOIP", () => {
+    expect(r.insights.risk_indicators.shared_usage).toBe(false);
+    expect(r.insights.risk_indicators.recent_activation).toBe(false);
+  });
+  it("disallows SMS for a VOIP number (not mobile)", () => {
+    expect(r.recommendations.business_rules.sms_allowed).toBe(false);
+  });
+  it("allows voice for a valid VOIP number", () => {
+    expect(r.recommendations.business_rules.voice_allowed).toBe(true);
+  });
+  it("still scores LOW risk with fraud_score 10 (risk_assessment is type-agnostic)", () => {
+    expect(r.risk_assessment).toMatchObject({
+      risk_level: "LOW",
+      fraud_score: 10,
+      risk_factors: [],
+    });
+  });
+});
+
 describe("validatePhoneRich — raw_api_fields shape for valid number", () => {
   const r = validatePhoneRich("+447700000001");
 
-  it("includes nationalNumber in lrn and original_number", () => {
-    expect(r.insights.routing.lrn).toBeTruthy();
-    expect(r.insights.routing.original_number).toBe(r.insights.routing.lrn);
+  it("sets lrn and original_number to the exact national number", () => {
+    expect(r.insights.routing.lrn).toBe("7700000001");
+    expect(r.insights.routing.original_number).toBe("7700000001");
   });
   it("includes e164 format in raw_api_fields", () => {
     expect(r.insights.raw_api_fields.e164).toBe("+447700000001");
   });
   it("includes country_calling_code in raw_api_fields", () => {
     expect(r.insights.raw_api_fields.country_calling_code).toBe("44");
+  });
+  it("includes the exact national number in raw_api_fields", () => {
+    expect(r.insights.raw_api_fields.number).toBe("7700000001");
   });
   it("sets ext to null when no extension", () => {
     expect(r.insights.raw_api_fields.ext).toBeNull();
