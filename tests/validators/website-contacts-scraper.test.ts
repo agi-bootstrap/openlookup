@@ -169,8 +169,8 @@ describe("websiteContactsScraper — contacts found: emails, phones, socials ext
     expect(r.insights.contacts.emails).toContain("hello@example.com");
     expect(r.insights.contacts.emails).toContain("sales@example.com");
   });
-  it("extracts phone numbers from page content", () => {
-    expect((r.insights.contacts.phones as string[]).length).toBeGreaterThan(0);
+  it("extracts the exact phone number from page content", () => {
+    expect(r.insights.contacts.phones).toEqual(["+1 (800) 555-1234"]);
   });
   it("extracts Twitter social profile URL", () => {
     const socials = r.insights.contacts.social_profiles as Array<{ platform: string; url: string }>;
@@ -389,22 +389,29 @@ describe("websiteContactsScraper — emails aggregated across root + /contact + 
     expect(emails).toContain("contact@example.com");
     expect(emails).toContain("about@example.com");
   });
-  it("de-duplicates identical emails across pages", async () => {
-    // Re-stub with same email on all pages, then check de-dup
-    stubFetchWithHtml("<html><body><p>dupe@example.com</p></body></html>");
-    const r2 = await websiteContactsScraper("example.com");
-    const emails = r2.insights.contacts.emails as string[];
-    const count = emails.filter((e) => e === "dupe@example.com").length;
-    expect(count).toBe(1);
-    // restore per-path stub for remaining checks in this describe
-    stubFetchPerPath({
-      "": "<html><body><p>root@example.com</p></body></html>",
-      "/contact": "<html><body><p>contact@example.com</p></body></html>",
-      "/about": "<html><body><p>about@example.com</p></body></html>",
-    });
-  });
   it("sets pages_successful to 3 when all pages return 200", () => {
     expect(r.insights.pages_successful).toBe(3);
+  });
+});
+
+// ─── Branch: email de-duplication across pages ───────────────────────────────
+
+describe("websiteContactsScraper — identical email on all 3 pages is de-duplicated", () => {
+  let r: Awaited<ReturnType<typeof websiteContactsScraper>>;
+
+  beforeAll(async () => {
+    // Same email served from root, /contact, and /about.
+    stubFetchWithHtml("<html><body><p>dupe@example.com</p></body></html>");
+    r = await websiteContactsScraper("example.com");
+  });
+  afterAll(restoreFetch);
+
+  it("includes the email exactly once despite appearing on all 3 pages", () => {
+    const emails = r.insights.contacts.emails as string[];
+    expect(emails.filter((e) => e === "dupe@example.com")).toHaveLength(1);
+  });
+  it("sets the emails list to exactly the single de-duplicated address", () => {
+    expect(r.insights.contacts.emails).toEqual(["dupe@example.com"]);
   });
 });
 
@@ -478,7 +485,8 @@ describe("websiteContactsScraper — all 6 social platform patterns", () => {
 describe("websiteContactsScraper — phone numbers: only digits 7-15 accepted", () => {
   let r: Awaited<ReturnType<typeof websiteContactsScraper>>;
 
-  // Include a valid 10-digit number and a too-short 5-digit match that will be excluded
+  // A valid 11-digit number, plus a too-short "12 345" sequence that the
+  // 7-digit minimum must exclude.
   const HTML_PHONES = `<html><body>
     <p>Call us: +1 (800) 555-6789</p>
     <p>Short: 12 345</p>
@@ -490,10 +498,11 @@ describe("websiteContactsScraper — phone numbers: only digits 7-15 accepted", 
   });
   afterAll(restoreFetch);
 
-  it("extracts a valid 10-digit phone number", () => {
-    const phones = r.insights.contacts.phones as string[];
-    // At least one phone with >= 7 digits should be extracted
-    expect(phones.length).toBeGreaterThan(0);
+  it("extracts the valid 11-digit phone number", () => {
+    expect(r.insights.contacts.phones).toEqual(["+1 (800) 555-6789"]);
+  });
+  it("excludes the too-short '12 345' sequence (fewer than 7 digits)", () => {
+    expect(r.insights.contacts.phones).not.toContain("12 345");
   });
 });
 
