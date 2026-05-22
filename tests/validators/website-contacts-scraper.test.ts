@@ -453,8 +453,8 @@ describe("websiteContactsScraper — email noise filter: .png/.js extensions ski
 describe("websiteContactsScraper — all 6 social platform patterns", () => {
   let r: Awaited<ReturnType<typeof websiteContactsScraper>>;
 
-  // Social URLs must be in visible text content (not just href), because
-  // htmlToMarkdown() strips all HTML tags before social regex runs.
+  // Social URLs in visible text content. (A separate describe below covers
+  // the real-world case where URLs live only in <a href> attributes.)
   const HTML_ALL_SOCIALS = `<html><body>
     <p>https://twitter.com/acme_co</p>
     <p>https://linkedin.com/company/acme</p>
@@ -478,6 +478,59 @@ describe("websiteContactsScraper — all 6 social platform patterns", () => {
       expect(socials.some((s) => s.platform === platform)).toBe(true);
     });
   }
+});
+
+// ─── Social URLs in href attributes (real-world HTML) ────────────────────────
+//
+// Regression test for the social-URL extraction bug: in real web pages, social
+// links almost always appear as <a href="https://twitter.com/...">Text</a> —
+// the URL is in the href attribute, NOT in the visible link text. Extraction
+// must scan the raw HTML (which carries href attributes), not only the
+// tag-stripped Markdown text. See docs/TEST_FINDINGS.md Finding 2.
+
+describe("websiteContactsScraper — social URLs in <a href> attributes are extracted", () => {
+  let r: Awaited<ReturnType<typeof websiteContactsScraper>>;
+
+  // URLs appear ONLY inside href attributes; link text is plain words.
+  const HTML_HREF_SOCIALS = `<html><body><footer class="social-links">
+    <a href="https://twitter.com/acmecorp" aria-label="Twitter">Follow us on Twitter</a>
+    <a href="https://www.linkedin.com/company/acme-corp">Connect on LinkedIn</a>
+    <a href="https://github.com/acme">Our open source</a>
+  </footer></body></html>`;
+
+  beforeAll(async () => {
+    stubFetchWithHtml(HTML_HREF_SOCIALS);
+    r = await websiteContactsScraper("example.com");
+  });
+  afterAll(restoreFetch);
+
+  it("extracts the Twitter URL from the href attribute", () => {
+    const socials = r.insights.contacts.social_profiles as Array<{ platform: string; url: string }>;
+    expect(socials).toContainEqual({
+      platform: "twitter",
+      url: "https://twitter.com/acmecorp",
+    });
+  });
+  it("extracts the LinkedIn URL from the href attribute", () => {
+    const socials = r.insights.contacts.social_profiles as Array<{ platform: string; url: string }>;
+    expect(socials).toContainEqual({
+      platform: "linkedin",
+      url: "https://www.linkedin.com/company/acme-corp",
+    });
+  });
+  it("extracts the GitHub URL from the href attribute", () => {
+    const socials = r.insights.contacts.social_profiles as Array<{ platform: string; url: string }>;
+    expect(socials).toContainEqual({
+      platform: "github",
+      url: "https://github.com/acme",
+    });
+  });
+  it("recommends APPROVE since social contacts were found", () => {
+    expect(r.recommendations.primary_action).toBe("APPROVE");
+  });
+  it("sets credits_cost to 1 since social contacts were found", () => {
+    expect(r.credits_cost).toBe(1);
+  });
 });
 
 // ─── Phone extraction: digit length validation ────────────────────────────────
