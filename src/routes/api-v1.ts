@@ -366,18 +366,24 @@ apiV1Route.get("/account", (c) => {
 
   const balance = currentBalance(org.org_id);
   const db = getDb();
-  const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
+  const consumed = org.credits_included - balance;
 
-  // Usage is derived from the request log. Credits map 1:1 to 1Lookup tokens.
-  const usageSum = (where: string, params: (string | number | null)[]) =>
-    db
-      .query(
-        `SELECT COUNT(*) AS n, COALESCE(SUM(cost), 0) AS c FROM request_log WHERE ${where}`,
-      )
-      .get(...params) as { n: number; c: number };
-  const period = usageSum("org_id = ? AND ts >= ?", [org.org_id, org.cycle_anchor]);
-  const allTime = usageSum("org_id = ?", [org.org_id]);
-  const byKey = keyHash ? usageSum("key_hash = ?", [keyHash]) : { n: 0, c: 0 };
+  // "tokens consumed" is the exact credit-ledger figure (credits included −
+  // remaining), not a request count. Lookup counts come from the request log.
+  // OpenLookup has no monthly billing-period reset (a billing-system concern,
+  // out of scope), so the current period spans the org's whole lifetime — its
+  // usage equals all-time usage and it has no scheduled end (current_period_end
+  // is null). trial_end is likewise null: no trial-expiry date is stored.
+  const lookupCount = (where: string, params: (string | number | null)[]): number =>
+    (
+      db
+        .query(`SELECT COUNT(*) AS n FROM request_log WHERE ${where}`)
+        .get(...params) as { n: number }
+    ).n;
+  const orgLookups = lookupCount("org_id = ?", [org.org_id]);
+  const keyLookups = keyHash
+    ? lookupCount("org_id = ? AND key_hash = ?", [org.org_id, keyHash])
+    : 0;
 
   // The org's owning web user, if the org was created through the web app.
   const owner = db
@@ -408,18 +414,15 @@ apiV1Route.get("/account", (c) => {
         cycle_anchor: new Date(org.cycle_anchor).toISOString(),
         plan_credit_limit: getPlanDefault(org.plan),
         is_trial: org.plan === "trial",
-        trial_end:
-          org.plan === "trial"
-            ? new Date(org.cycle_anchor + MONTH_MS).toISOString()
-            : null,
+        trial_end: null,
         current_period_start: new Date(org.cycle_anchor).toISOString(),
-        current_period_end: new Date(org.cycle_anchor + MONTH_MS).toISOString(),
+        current_period_end: null,
         plan: { name: org.plan, tokens_per_month: getPlanDefault(org.plan) },
       },
       tokens: {
         subscription: {
           total: org.credits_included,
-          used: org.credits_included - balance,
+          used: consumed,
           available: balance,
         },
         rollover: 0,
@@ -427,13 +430,13 @@ apiV1Route.get("/account", (c) => {
         total_available: balance,
       },
       usage: {
-        current_period: { lookups: period.n, tokens_consumed: period.c },
-        all_time: { lookups: allTime.n, tokens_consumed: allTime.c },
+        current_period: { lookups: orgLookups, tokens_consumed: consumed },
+        all_time: { lookups: orgLookups, tokens_consumed: consumed },
       },
       api_key: {
         id: keyHash,
-        total_lookups: byKey.n,
-        total_tokens_consumed: byKey.c,
+        total_lookups: keyLookups,
+        total_tokens_consumed: consumed,
       },
       api_keys: { active_count: 1 },
     },
