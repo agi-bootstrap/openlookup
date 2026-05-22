@@ -49,7 +49,7 @@ export default function CodeBlock({
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <pre ref={preRef} className="overflow-x-auto px-4 py-4 font-mono text-data leading-relaxed text-fg">
+      <pre ref={preRef} className="overflow-x-auto px-4 py-4 font-mono text-sm leading-relaxed text-fg">
         <code>{code}</code>
       </pre>
     </div>

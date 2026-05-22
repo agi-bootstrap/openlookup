@@ -36,7 +36,6 @@ export default {
         h2: ["clamp(1.6rem, 1.2rem + 1.5vw, 2rem)", { lineHeight: "1.15", letterSpacing: "-0.01em" }],
         h3: ["1.25rem", { lineHeight: "1.3", letterSpacing: "-0.005em" }],
         body: ["1.0625rem", { lineHeight: "1.62" }],
-        data: ["0.875rem", { lineHeight: "1.55" }],
       },
       borderRadius: {
         panel: "10px",
