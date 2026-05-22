@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { loadVendorConfig, hasAnyVendor } from "../../src/onelookup/vendor-config";
+import { getVendorAdapter, NullVendorAdapter } from "../../src/onelookup/vendor";
 
 describe("loadVendorConfig", () => {
   it("returns an empty config when no vendor env vars are set", () => {
@@ -36,5 +37,12 @@ describe("loadVendorConfig", () => {
       ["domDetailer", "hlrLookups", "ipqs", "realValidation", "serper"].sort(),
     );
     expect(hasAnyVendor(cfg)).toBe(true);
+  });
+});
+
+describe("startup wiring — no vendor keys in the test env", () => {
+  it("leaves NullVendorAdapter active after the server module loads", async () => {
+    await import("../../src/server");
+    expect(getVendorAdapter()).toBeInstanceOf(NullVendorAdapter);
   });
 });
