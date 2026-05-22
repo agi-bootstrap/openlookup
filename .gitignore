@@ -29,6 +29,10 @@ coverage/
 *.lcov
 .nyc_output/
 
+# Mutation testing
+.stryker-tmp/
+reports/
+
 # OS files
 .DS_Store
 Thumbs.db

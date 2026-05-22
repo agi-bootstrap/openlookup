@@ -1,0 +1,18 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker-js/master/packages/core/schema/stryker-schema.json",
+  "testRunner": "command",
+  "commandRunner": { "command": "bun test tests/validators tests/lib tests/middleware" },
+  "mutate": [
+    "src/validators/**/*.ts",
+    "src/lib/handler.ts",
+    "src/lib/credits.ts",
+    "src/lib/result-cache.ts",
+    "src/middleware/**/*.ts"
+  ],
+  "coverageAnalysis": "off",
+  "concurrency": 4,
+  "thresholds": { "high": 80, "low": 60, "break": 50 },
+  "incremental": true,
+  "incrementalFile": ".stryker-tmp/incremental.json",
+  "reporters": ["html", "clear-text", "progress"]
+}
