@@ -3,6 +3,7 @@ import { hlrLookupShape } from "../../../src/onelookup/shapes/hlr-lookup";
 import { NullVendorAdapter, type HlrVendorResult } from "../../../src/onelookup/vendor";
 import type { ValidatorOutput } from "../../../src/lib/handler";
 
+// Keep in sync with HLR_RESULT_KEYS in src/onelookup/shapes/hlr-lookup.ts.
 const HLR_RESULT_KEYS = [
   "id", "cost", "imsi", "msisdn", "country", "country_code", "country_prefix",
   "is_ported", "is_roaming", "timestamp", "data_source", "current_carrier",
@@ -39,6 +40,7 @@ describe("hlrLookupShape — null vendor (no vendor wired)", () => {
     });
     for (const k of CLASSIFICATION_KEYS) {
       expect(Object.keys(out.classification ?? {})).toContain(k);
+      expect((out.classification ?? {})[k]).toBeNull();
     }
   });
 
@@ -51,6 +53,9 @@ describe("hlrLookupShape — null vendor (no vendor wired)", () => {
     for (const k of BUSINESS_RULES_KEYS) {
       expect(Object.keys(out.business_rules ?? {})).toContain(k);
     }
+    expect(out.business_rules?.allow_sms).toBe(false);
+    expect(out.business_rules?.allow_voice).toBe(false);
+    expect(out.business_rules?.requires_verification).toBe(true);
   });
 });
 
@@ -76,5 +81,8 @@ describe("hlrLookupShape — vendor result present", () => {
     expect(hlr.current_carrier).toBe("AT&T");
     expect(hlr.connectivity_status).toBe("CONNECTED");
     expect(out.classification?.is_ported).toBe(true);
+    for (const k of HLR_RESULT_KEYS) {
+      expect(hlr[k]).toBe(vendorResult[k as keyof HlrVendorResult]);
+    }
   });
 });

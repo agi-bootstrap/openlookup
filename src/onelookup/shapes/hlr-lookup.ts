@@ -35,7 +35,7 @@ export const hlrLookupShape: ShapeBuilder<{ phone_number: string }> = async ({
       is_valid: null,
       lookup_type: null,
       mcc: null,
-      mccmnc: v?.current_mccmnc ?? null,
+      mccmnc: v?.current_mccmnc ?? null, // 1Lookup classification.mccmnc = the current carrier's MCCMNC
       mnc: null,
       number_type: null,
     },
