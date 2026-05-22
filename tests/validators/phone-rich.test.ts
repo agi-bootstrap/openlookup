@@ -307,6 +307,37 @@ describe("validatePhoneRich — raw_api_fields shape for valid number", () => {
   it("sets ext to null when no extension", () => {
     expect(r.insights.raw_api_fields.ext).toBeNull();
   });
+
+  // 1Lookup returns 16 keys in data.insights.raw_api_fields — captured in
+  // comparison/reports/onelookup-2026-05-21T05-27-17-097Z.json (every phone
+  // success case). OpenLookup must return at least these keys so callers
+  // written against the 1Lookup wire shape keep working ("return no less than
+  // 1Lookup"). Values are null where OpenLookup has no carrier feed — the
+  // requirement is field presence, not fabricated carrier data.
+  it("returns every raw_api_fields key 1Lookup returns", () => {
+    const oneLookupKeys = [
+      "dnc",
+      "dno",
+      "lrn",
+      "ocn",
+      "good",
+      "lata",
+      "class",
+      "delay",
+      "state",
+      "number",
+      "reason",
+      "country",
+      "network",
+      "port_type",
+      "reachable",
+      "ratecenter",
+    ];
+    const keys = Object.keys(r.insights.raw_api_fields as Record<string, unknown>);
+    for (const k of oneLookupKeys) {
+      expect(keys).toContain(k);
+    }
+  });
 });
 
 // ─── Characterization layer ──────────────────────────────────────────────────
