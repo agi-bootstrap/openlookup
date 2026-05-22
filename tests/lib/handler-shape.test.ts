@@ -70,4 +70,78 @@ describe("runHandler — oneLookupShape merge", () => {
     expect(secondJson.data.metadata.cache_hit).toBe(true);
     expect(secondJson.data.insights.onelookup_block).toEqual({ z: 3 });
   });
+
+  it("returns 500 INTERNAL_ERROR when the shape builder throws", async () => {
+    clearResultCache();
+    const app = new Hono();
+    app.post("/probe", (c) =>
+      runHandler(c, {
+        endpoint: "phone",
+        requestSchema: Req,
+        cacheKey: (p) => p.phone_number.toLowerCase() as `${string}`,
+        validate: () => ({
+          insights: { native_block: { y: 2 } },
+          classification: {},
+          recommendations: {
+            primary_action: "APPROVE",
+            secondary_actions: [],
+            user_message: "ok",
+            business_rules: {},
+          },
+          risk_assessment: { risk_level: "LOW", risk_factors: [], confidence_level: 80 },
+          data_sources: [],
+        }),
+        oneLookupShape: () => {
+          throw new Error("vendor exploded");
+        },
+      }),
+    );
+    const res = await app.request("/probe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone_number: "+14155550001" }),
+    });
+    expect(res.status).toBe(500);
+    const body = (await res.json()) as { success: boolean; error: { code: string } };
+    expect(body.success).toBe(false);
+    expect(body.error.code).toBe("INTERNAL_ERROR");
+  });
+
+  it("does not invoke the shape builder when the validator returns invalid", async () => {
+    clearResultCache();
+    let shapeCalled = false;
+    const app = new Hono();
+    app.post("/probe", (c) =>
+      runHandler(c, {
+        endpoint: "phone",
+        requestSchema: Req,
+        cacheKey: (p) => p.phone_number.toLowerCase() as `${string}`,
+        validate: () => ({
+          insights: {},
+          classification: {},
+          recommendations: {
+            primary_action: "BLOCK",
+            secondary_actions: [],
+            user_message: "bad",
+            business_rules: {},
+          },
+          risk_assessment: { risk_level: "HIGH", risk_factors: [], confidence_level: 90 },
+          data_sources: [],
+          invalid: true,
+          invalid_reason: "bad number",
+        }),
+        oneLookupShape: () => {
+          shapeCalled = true;
+          return {};
+        },
+      }),
+    );
+    const res = await app.request("/probe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone_number: "+14155550002" }),
+    });
+    expect(res.status).toBe(400);
+    expect(shapeCalled).toBe(false);
+  });
 });

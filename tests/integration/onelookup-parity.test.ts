@@ -67,4 +67,10 @@ describe("1Lookup parity — OpenLookup returns no less than 1Lookup", () => {
   it("the 1Lookup parity fixture is loaded and non-empty", () => {
     expect(Object.keys(fixture as Record<string, string[]>).length).toBeGreaterThan(0);
   });
+
+  // A wiped registry or a broken import would make the for-loop above silently
+  // generate zero parity cases — a false-green. Fail loudly instead.
+  it("the shape-builder registry covers at least one endpoint", () => {
+    expect(covered.length).toBeGreaterThan(0);
+  });
 });
