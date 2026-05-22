@@ -8,7 +8,14 @@ export default defineConfig({
   build: { outDir: "dist", emptyOutDir: true, sourcemap: true },
   server: {
     port: 5173,
-    proxy: { "/web": "http://localhost:3000", "/api": "http://localhost:3000" },
+    proxy: {
+      "/web": "http://localhost:3000",
+      "/api": "http://localhost:3000",
+      "/openapi.json": "http://localhost:3000",
+      "/llms.txt": "http://localhost:3000",
+      "/llms-full.txt": "http://localhost:3000",
+      "/.well-known": "http://localhost:3000",
+    },
   },
   test: { environment: "jsdom", globals: true, setupFiles: ["./tests/setup.ts"] },
 });

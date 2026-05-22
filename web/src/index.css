@@ -1,4 +1,61 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-html, body, #root { height: 100%; }
+
+:root {
+  /* Dark-technical tokens — design-system/MASTER.md (D7, D8).
+     Stored as RGB channels so Tailwind's /opacity modifiers work. */
+  --surface-base: 11 12 14;
+  --surface-raised: 20 21 24;
+  --surface-overlay: 28 30 34;
+  --line: 42 44 49;
+  --fg: 232 233 235;
+  --fg-muted: 154 156 163;
+  --fg-faint: 121 124 132;
+  --accent: 63 217 138;
+  --accent-ink: 6 33 15;
+  --danger: 240 101 107;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* The marketing page paints the whole document dark (set on <html> by
+   MarketingPage on mount, removed on unmount so the light dashboard is
+   untouched). */
+html.ol-marketing {
+  background: rgb(var(--surface-base));
+  color-scheme: dark;
+}
+html.ol-marketing body {
+  background: rgb(var(--surface-base));
+}
+html.ol-marketing ::selection {
+  background: color-mix(in srgb, rgb(var(--accent)) 26%, transparent);
+  color: rgb(var(--fg));
+}
+
+/* A faint grid texture for atmosphere — depth without glow or gradients. */
+.ol-grid-texture {
+  background-image:
+    linear-gradient(rgb(var(--line)) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--line)) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 0%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 0%, transparent 75%);
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.ol-marketing *,
+  html.ol-marketing *::before,
+  html.ol-marketing *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
