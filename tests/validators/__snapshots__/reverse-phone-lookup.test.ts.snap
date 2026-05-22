@@ -1,0 +1,54 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: reverse-phone-lookup — locks current behavior, may include bugs full output for canonical GB mobile (+447700000001) 1`] = `
+{
+  "classification": {
+    "lookup_status": "NO_DATA",
+    "match_quality": "NONE",
+  },
+  "credits_cost": 0,
+  "data_sources": [
+    "libphonenumber",
+  ],
+  "insights": {
+    "contact": {
+      "addresses": [],
+      "age_range": null,
+      "date_of_birth": null,
+      "emails": [],
+      "first_name": null,
+      "last_name": null,
+      "name": null,
+      "relatives": [],
+      "social_profiles": [],
+    },
+    "match": {
+      "found": false,
+      "match_confidence": 0,
+      "match_type": "NO_MATCH",
+      "note": "No reverse-phone data source wired (paid feed required)",
+    },
+    "phone_metadata": {
+      "carrier": null,
+      "country": "GB",
+      "e164": "+447700000001",
+      "line_type": "MOBILE",
+      "valid_format": true,
+    },
+  },
+  "recommendations": {
+    "business_rules": {},
+    "primary_action": "ENRICH",
+    "secondary_actions": [
+      "TRY_OTHER_IDENTIFIER",
+    ],
+    "user_message": "No contact match available for this phone number.",
+  },
+  "risk_assessment": {
+    "confidence_level": 100,
+    "fraud_score": 0,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;

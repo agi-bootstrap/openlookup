@@ -1,0 +1,60 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: domain-seo-intelligence — locks current behavior, may include bugs full output for reachable domain with null DNS (.invalid TLD, fetch stubbed 200) 1`] = `
+{
+  "classification": {
+    "dns_health": "ISSUE",
+    "domain_status": "REACHABLE",
+    "mail_capable": false,
+  },
+  "data_sources": [
+    "dns",
+    "live_http_fetch",
+  ],
+  "insights": {
+    "dns": {
+      "a": null,
+      "has_dmarc": false,
+      "has_spf": false,
+      "mx": null,
+      "ns": null,
+      "txt_count": 0,
+    },
+    "domain": "test.invalid",
+    "infrastructure": {
+      "cdn": "Cloudflare",
+      "server": "nginx",
+    },
+    "page_meta": {
+      "title": "Test Domain",
+    },
+    "reachability": {
+      "http_status": 200,
+      "reachable": true,
+    },
+    "seo_authority": {
+      "backlinks_total": null,
+      "citation_flow": null,
+      "domain_authority": null,
+      "monthly_organic_traffic": null,
+      "note": "Authority metrics require paid integration (Moz/Ahrefs/Majestic)",
+      "organic_keywords": null,
+      "page_authority": null,
+      "referring_domains": null,
+      "trust_flow": null,
+    },
+  },
+  "recommendations": {
+    "business_rules": {},
+    "primary_action": "APPROVE",
+    "secondary_actions": [],
+    "user_message": "Domain reachable; DNS healthy.",
+  },
+  "risk_assessment": {
+    "confidence_level": 70,
+    "fraud_score": 5,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;

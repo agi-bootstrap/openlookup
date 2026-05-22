@@ -1,0 +1,82 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: reverse-ip-append — locks current behavior, may include bugs full output for canonical private IP (192.168.1.1) 1`] = `
+{
+  "classification": {
+    "anonymity_level": "NONE",
+    "append_status": "NO_CONTACTS_FOUND",
+    "connection_type": "PRIVATE",
+    "organization_type": "PRIVATE",
+    "residential_probability": 0,
+    "service_type": "PRIVATE_NETWORK",
+  },
+  "credits_cost": 0,
+  "data_sources": [
+    "ipaddr.js",
+  ],
+  "insights": {
+    "contacts": {
+      "company": null,
+      "emails": [],
+      "employee_count": null,
+      "industry": null,
+      "note": "No reverse-IP contact data source wired (paid feeds required)",
+      "phones": [],
+      "primary_contact": null,
+      "social_profiles": [],
+    },
+    "ip_intelligence": {
+      "geographic": {
+        "accuracy_radius_km": null,
+        "datacenter_location": false,
+        "hosting_facility": null,
+        "tor_exit_node": false,
+        "vpn_exit_probability": 0,
+      },
+      "location": {
+        "city": null,
+        "country": "Private Network",
+        "country_code": "XX",
+      },
+      "network": {
+        "asn": null,
+        "isp": "Private Network",
+        "org": "Private Network",
+      },
+      "security": {
+        "attack_source": false,
+        "malware_history": false,
+        "reputation_score": 100,
+        "spam_source": false,
+        "threat_feeds_listed": false,
+      },
+      "usage_patterns": {
+        "api_usage": false,
+        "business_usage": false,
+        "human_probability": 1,
+        "likely_automation": false,
+      },
+    },
+  },
+  "recommendations": {
+    "business_rules": {
+      "allow_access": true,
+      "geo_restrictions": [],
+      "rate_limit": "STANDARD",
+      "require_captcha": false,
+      "session_monitoring": "STANDARD",
+    },
+    "primary_action": "REVIEW",
+    "secondary_actions": [],
+    "user_message": "Private/internal IP — likely from a corporate network or local environment.",
+  },
+  "risk_assessment": {
+    "confidence_level": 100,
+    "fraud_score": 5,
+    "risk_factors": [
+      "PRIVATE_IP",
+    ],
+    "risk_level": "LOW",
+  },
+}
+`;

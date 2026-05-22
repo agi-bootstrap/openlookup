@@ -1,0 +1,79 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`characterization: ip-rich — locks current behavior, may include bugs full output for canonical public IP 8.8.8.8 (GeoLite2 absent) 1`] = `
+{
+  "classification": {
+    "anonymity_level": "NONE",
+    "connection_type": "BROADBAND",
+    "organization_type": "UNKNOWN",
+    "residential_probability": 0.5,
+    "service_type": "RESIDENTIAL_OR_BUSINESS",
+  },
+  "data_sources": [
+    "ipaddr.js",
+  ],
+  "insights": {
+    "geographic": {
+      "accuracy_radius_km": null,
+      "datacenter_location": false,
+      "hosting_facility": null,
+      "tor_exit_node": false,
+      "vpn_exit_probability": 0,
+    },
+    "location": {
+      "city": null,
+      "continent": null,
+      "continent_code": null,
+      "country": null,
+      "country_code": "ZZ",
+      "district": null,
+      "latitude": null,
+      "longitude": null,
+      "region": null,
+      "timezone": null,
+      "zip": null,
+    },
+    "network": {
+      "abuse_reports": 0,
+      "asn": null,
+      "asn_reputation": "UNKNOWN",
+      "bandwidth_tier": "STANDARD",
+      "botnet_probability": 0,
+      "connection_stability": "UNKNOWN",
+      "isp": null,
+      "org": null,
+    },
+    "security": {
+      "attack_source": false,
+      "malware_history": false,
+      "reputation_score": 80,
+      "spam_source": false,
+      "threat_feeds_listed": false,
+    },
+    "usage_patterns": {
+      "api_usage": false,
+      "business_usage": false,
+      "human_probability": 0.9,
+      "likely_automation": false,
+    },
+  },
+  "recommendations": {
+    "business_rules": {
+      "allow_access": true,
+      "geo_restrictions": [],
+      "rate_limit": "STANDARD",
+      "require_captcha": false,
+      "session_monitoring": "STANDARD",
+    },
+    "primary_action": "APPROVE",
+    "secondary_actions": [],
+    "user_message": "IP appears legitimate based on geolocation.",
+  },
+  "risk_assessment": {
+    "confidence_level": 50,
+    "fraud_score": 20,
+    "risk_factors": [],
+    "risk_level": "LOW",
+  },
+}
+`;
