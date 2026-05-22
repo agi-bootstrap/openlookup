@@ -6,6 +6,31 @@
 // has already triggered the singleton DB open against the on-disk default.
 // Loading this file via bunfig.toml's [test].preload guarantees the mutation
 // happens before any module evaluation.
+
+// --- env-integrity guard ---------------------------------------------------
+// A missing dependency otherwise cascades into dozens of opaque "Unhandled
+// error between tests" lines. Fail once, loudly, with the fix. We check the
+// node_modules directory directly — bare-specifier resolution gives false
+// negatives for packages that only expose subpath exports (e.g. the MCP SDK).
+{
+  const { existsSync } = require("node:fs");
+  const { join } = require("node:path");
+  const nodeModules = join(import.meta.dir, "..", "node_modules");
+  const REQUIRED_DEPS = [
+    "bcryptjs", "hono", "zod", "libphonenumber-js",
+    "ipaddr.js", "maxmind", "@modelcontextprotocol/sdk",
+  ];
+  for (const dep of REQUIRED_DEPS) {
+    if (!existsSync(join(nodeModules, dep))) {
+      console.error(
+        `\n[test setup] Missing dependency '${dep}'. Run \`bun install\` before testing.\n`,
+      );
+      process.exit(1);
+    }
+  }
+}
+// ---------------------------------------------------------------------------
+
 process.env.DB_PATH = ":memory:";
 
 import type { Database } from "bun:sqlite";
