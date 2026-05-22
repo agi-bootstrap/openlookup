@@ -1,11 +1,11 @@
 // Bun Snapshot v1, https://bun.sh/docs/test/snapshots
 
-exports[`characterization: domain-seo-intelligence — locks current behavior, may include bugs full output for reachable domain with null DNS (.invalid TLD, fetch stubbed 200) 1`] = `
+exports[`characterization: domain-seo-intelligence — locks current behavior, may include bugs full output for reachable domain with fully-resolved DNS (injected fixtures) 1`] = `
 {
   "classification": {
-    "dns_health": "ISSUE",
+    "dns_health": "OK",
     "domain_status": "REACHABLE",
-    "mail_capable": false,
+    "mail_capable": true,
   },
   "data_sources": [
     "dns",
@@ -13,14 +13,24 @@ exports[`characterization: domain-seo-intelligence — locks current behavior, m
   ],
   "insights": {
     "dns": {
-      "a": null,
+      "a": [
+        "93.184.216.34",
+      ],
       "has_dmarc": false,
-      "has_spf": false,
-      "mx": null,
-      "ns": null,
-      "txt_count": 0,
+      "has_spf": true,
+      "mx": [
+        {
+          "exchange": "mail.example.com",
+          "priority": 10,
+        },
+      ],
+      "ns": [
+        "ns1.example.com",
+        "ns2.example.com",
+      ],
+      "txt_count": 1,
     },
-    "domain": "test.invalid",
+    "domain": "example.com",
     "infrastructure": {
       "cdn": "Cloudflare",
       "server": "nginx",

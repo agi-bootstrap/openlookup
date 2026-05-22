@@ -1,26 +1,27 @@
 import { describe, it, expect, mock, beforeAll, afterAll } from "bun:test";
-import { domainSeoIntelligence } from "../../src/validators/domain-seo-intelligence";
+import {
+  domainSeoIntelligence,
+  _setDnsResolverForTests,
+  _restoreDnsResolver,
+  type DnsResolver,
+} from "../../src/validators/domain-seo-intelligence";
 import { maskVolatile } from "../helpers/envelope";
 
 // ─── Network isolation ────────────────────────────────────────────────────────
 //
-// domainSeoIntelligence makes real DNS queries and a real HTTPS fetch with
-// no dependency-injection point. Tests achieve isolation via:
+// domainSeoIntelligence performs DNS queries and an HTTPS fetch. Tests stay
+// offline-deterministic via two clean injection points:
 //
-//   1. globalThis.fetch replacement (safe to swap at any time)
-//   2. Relying on the safe() wrapper: DNS functions that throw simply return null
-//      in the output. In CI/test environments, most DNS queries either NXDOMAIN
-//      or time out, giving us the "all-null DNS" branch naturally.
-//      We explicitly test by providing minimal DNS stubs via mock.module only
-//      when strictly necessary.
+//   1. DNS — _setDnsResolverForTests / _restoreDnsResolver in the validator
+//      source (mirrors the MxResolver pattern in src/validators/email.ts).
+//      This lets us drive the dns_health / mail_capable / has_spf branches
+//      with exact, known DNS records — without mocking node:dns/promises
+//      (which would leak across test files in Bun's batched worker process).
 //
-// The mock.module("node:dns/promises") approach is avoided here because it leaks
-// across test files when Bun batches multiple files into one worker process.
-// Instead we test:
-//   - "HTTP reachable" branch: mock fetch to return 200 (DNS null is acceptable)
-//   - "HTTP unreachable" branch: mock fetch to throw (all DNS also null)
-//   - "HTTP 404" branch: mock fetch to return 404
-//   - static/structural fields that are independent of DNS/HTTP values
+//   2. HTTP — globalThis.fetch replacement (safe to swap at any time).
+//
+// Every describe block installs its stubs in beforeAll and tears them down in
+// afterAll so suites never leak into one another.
 
 // ─── fetch stubs ─────────────────────────────────────────────────────────────
 
@@ -67,6 +68,24 @@ function restoreFetch(): void {
   globalThis.fetch = ORIGINAL_FETCH;
 }
 
+// ─── DNS resolver stubs ──────────────────────────────────────────────────────
+
+// All DNS records resolve cleanly: NS present, A present, MX present, SPF TXT.
+const DNS_FULL: DnsResolver = {
+  resolveNs: async () => ["ns1.example.com", "ns2.example.com"],
+  resolve4: async () => ["93.184.216.34"],
+  resolveMx: async () => [{ exchange: "mail.example.com", priority: 10 }],
+  resolveTxt: async () => [["v=spf1 include:example.com ~all"]],
+};
+
+// Every DNS query throws (NXDOMAIN). safe() converts each to null.
+const DNS_NXDOMAIN: DnsResolver = {
+  resolveNs: async () => { throw new Error("ENOTFOUND"); },
+  resolve4: async () => { throw new Error("ENOTFOUND"); },
+  resolveMx: async () => { throw new Error("ENOTFOUND"); },
+  resolveTxt: async () => { throw new Error("ENOTFOUND"); },
+};
+
 // ─── Spec-derived layer ──────────────────────────────────────────────────────
 //
 // Branches in domainSeoIntelligence:
@@ -101,8 +120,12 @@ function restoreFetch(): void {
 describe("domainSeoIntelligence — domain input cleaning", () => {
   beforeAll(() => {
     stubFetchThrows(); // we only care about the domain field, HTTP failure is fine
+    _setDnsResolverForTests(DNS_NXDOMAIN);
   });
-  afterAll(restoreFetch);
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
 
   it("strips https:// prefix from domain", async () => {
     const r = await domainSeoIntelligence("https://example.com/path");
@@ -125,8 +148,14 @@ describe("domainSeoIntelligence — domain input cleaning", () => {
 // ─── Static SEO authority block ──────────────────────────────────────────────
 
 describe("domainSeoIntelligence — seo_authority is always null (no paid integration)", () => {
-  beforeAll(() => stubFetchThrows());
-  afterAll(restoreFetch);
+  beforeAll(() => {
+    stubFetchThrows();
+    _setDnsResolverForTests(DNS_NXDOMAIN);
+  });
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
 
   it("sets domain_authority to null", async () => {
     const r = await domainSeoIntelligence("example.com");
@@ -180,9 +209,144 @@ describe("domainSeoIntelligence — seo_authority is always null (no paid integr
   });
 });
 
+// ─── DNS branch: all records present (dns_health OK, mail_capable true, has_spf true) ─
+
+describe("domainSeoIntelligence — DNS fully resolved (NS+A+MX+SPF present)", () => {
+  let r: Awaited<ReturnType<typeof domainSeoIntelligence>>;
+
+  beforeAll(async () => {
+    stubFetch200({ server: "nginx", body: "<title>Example</title>" });
+    _setDnsResolverForTests(DNS_FULL);
+    r = await domainSeoIntelligence("example.com");
+  });
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
+
+  it("populates dns.ns with the resolved NS records", () => {
+    expect(r.insights.dns.ns).toEqual(["ns1.example.com", "ns2.example.com"]);
+  });
+  it("populates dns.a with the resolved A records", () => {
+    expect(r.insights.dns.a).toEqual(["93.184.216.34"]);
+  });
+  it("populates dns.mx with exchange and priority from MX records", () => {
+    expect(r.insights.dns.mx).toEqual([{ exchange: "mail.example.com", priority: 10 }]);
+  });
+  it("sets dns.txt_count to the number of TXT records", () => {
+    expect(r.insights.dns.txt_count).toBe(1);
+  });
+  it("sets dns.has_spf to true when a TXT record starts with v=spf1", () => {
+    expect(r.insights.dns.has_spf).toBe(true);
+  });
+  it("classifies dns_health as OK when NS records are present", () => {
+    expect(r.classification.dns_health).toBe("OK");
+  });
+  it("classifies mail_capable as true when MX records are present", () => {
+    expect(r.classification.mail_capable).toBe(true);
+  });
+});
+
+// ─── DNS branch: MX present but empty array → mail_capable false ──────────────
+
+describe("domainSeoIntelligence — MX query returns empty array → mail_capable false", () => {
+  let r: Awaited<ReturnType<typeof domainSeoIntelligence>>;
+
+  beforeAll(async () => {
+    stubFetch200({ body: "" });
+    _setDnsResolverForTests({
+      resolveNs: async () => ["ns1.example.com"],
+      resolve4: async () => ["93.184.216.34"],
+      resolveMx: async () => [], // empty MX list
+      resolveTxt: async () => [],
+    });
+    r = await domainSeoIntelligence("example.com");
+  });
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
+
+  it("classifies mail_capable as false when MX list is empty (length 0)", () => {
+    expect(r.classification.mail_capable).toBe(false);
+  });
+  it("still sets dns.mx to an empty array (not null) when MX resolves to []", () => {
+    expect(r.insights.dns.mx).toEqual([]);
+  });
+  it("still classifies dns_health as OK when NS records present", () => {
+    expect(r.classification.dns_health).toBe("OK");
+  });
+});
+
+// ─── DNS branch: TXT record present without SPF → has_spf false ──────────────
+
+describe("domainSeoIntelligence — TXT record present but no SPF → has_spf false", () => {
+  let r: Awaited<ReturnType<typeof domainSeoIntelligence>>;
+
+  beforeAll(async () => {
+    stubFetch200({ body: "" });
+    _setDnsResolverForTests({
+      resolveNs: async () => ["ns1.example.com"],
+      resolve4: async () => ["93.184.216.34"],
+      resolveMx: async () => [{ exchange: "mail.example.com", priority: 10 }],
+      resolveTxt: async () => [["google-site-verification=abc123"], ["some-other-record"]],
+    });
+    r = await domainSeoIntelligence("example.com");
+  });
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
+
+  it("sets has_spf to false when no TXT record starts with v=spf1", () => {
+    expect(r.insights.dns.has_spf).toBe(false);
+  });
+  it("counts all non-SPF TXT records in txt_count", () => {
+    expect(r.insights.dns.txt_count).toBe(2);
+  });
+});
+
+// ─── DNS branch: all queries fail (dns_health ISSUE, mail_capable false) ─────
+
+describe("domainSeoIntelligence — DNS NXDOMAIN (all queries fail → null)", () => {
+  let r: Awaited<ReturnType<typeof domainSeoIntelligence>>;
+
+  beforeAll(async () => {
+    stubFetch200({ body: "" });
+    _setDnsResolverForTests(DNS_NXDOMAIN);
+    r = await domainSeoIntelligence("example.com");
+  });
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
+
+  it("sets dns.ns to null when resolveNs throws", () => {
+    expect(r.insights.dns.ns).toBeNull();
+  });
+  it("sets dns.a to null when resolve4 throws", () => {
+    expect(r.insights.dns.a).toBeNull();
+  });
+  it("sets dns.mx to null when resolveMx throws", () => {
+    expect(r.insights.dns.mx).toBeNull();
+  });
+  it("sets dns.txt_count to 0 when resolveTxt throws", () => {
+    expect(r.insights.dns.txt_count).toBe(0);
+  });
+  it("sets dns.has_spf to false when resolveTxt throws", () => {
+    expect(r.insights.dns.has_spf).toBe(false);
+  });
+  it("classifies dns_health as ISSUE when NS records are null", () => {
+    expect(r.classification.dns_health).toBe("ISSUE");
+  });
+  it("classifies mail_capable as false when MX records are null", () => {
+    expect(r.classification.mail_capable).toBe(false);
+  });
+});
+
 // ─── Branch 1: HTTP reachable (fetch returns 200) ────────────────────────────
 
-describe("domainSeoIntelligence — reachable: HTTP 200, DNS fails (null), title present", () => {
+describe("domainSeoIntelligence — reachable: HTTP 200, DNS fully resolved", () => {
   let r: Awaited<ReturnType<typeof domainSeoIntelligence>>;
 
   beforeAll(async () => {
@@ -190,9 +354,13 @@ describe("domainSeoIntelligence — reachable: HTTP 200, DNS fails (null), title
       server: "nginx",
       body: "<html><head><title>Example Domain</title></head></html>",
     });
+    _setDnsResolverForTests(DNS_FULL);
     r = await domainSeoIntelligence("example.com");
   });
-  afterAll(restoreFetch);
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
 
   it("sets reachability.http_status to 200", () => {
     expect(r.insights.reachability.http_status).toBe(200);
@@ -209,15 +377,11 @@ describe("domainSeoIntelligence — reachable: HTTP 200, DNS fails (null), title
   it("classifies domain_status as REACHABLE", () => {
     expect(r.classification.domain_status).toBe("REACHABLE");
   });
-  it("classifies dns_health based on NS resolution (may be OK or ISSUE depending on network)", () => {
-    // dns_health is "OK" if ns !== null, "ISSUE" if ns === null.
-    // Real DNS for example.com resolves in environments with network access.
-    // We assert the field is one of the two expected values.
-    expect(["OK", "ISSUE"]).toContain(r.classification.dns_health);
+  it("classifies dns_health as OK with fully-resolved DNS", () => {
+    expect(r.classification.dns_health).toBe("OK");
   });
-  it("classifies mail_capable as boolean based on MX resolution", () => {
-    // mail_capable depends on real DNS — assert it is a boolean
-    expect(typeof r.classification.mail_capable).toBe("boolean");
+  it("classifies mail_capable as true with fully-resolved DNS", () => {
+    expect(r.classification.mail_capable).toBe(true);
   });
   it("recommends APPROVE for a reachable domain", () => {
     expect(r.recommendations.primary_action).toBe("APPROVE");
@@ -228,7 +392,7 @@ describe("domainSeoIntelligence — reachable: HTTP 200, DNS fails (null), title
   it("has empty business_rules object", () => {
     expect(r.recommendations.business_rules).toEqual({});
   });
-  it("sets user_message for reachable domain", () => {
+  it("sets user_message to 'Domain reachable; DNS healthy.' for reachable domain", () => {
     expect(r.recommendations.user_message).toBe("Domain reachable; DNS healthy.");
   });
   it("scores LOW risk with fraud_score 5 for a reachable domain", () => {
@@ -246,8 +410,12 @@ describe("domainSeoIntelligence — reachable: HTTP 200, DNS fails (null), title
 describe("domainSeoIntelligence — title extraction: no <title> tag → title null", () => {
   beforeAll(() => {
     stubFetch200({ body: "<html><head></head><body>No title here</body></html>" });
+    _setDnsResolverForTests(DNS_NXDOMAIN);
   });
-  afterAll(restoreFetch);
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
 
   it("sets page_meta.title to null when no <title> tag in body", async () => {
     const r = await domainSeoIntelligence("example.com");
@@ -259,8 +427,12 @@ describe("domainSeoIntelligence — title extraction: title truncated at 200 cha
   const longTitle = "A".repeat(250);
   beforeAll(() => {
     stubFetch200({ body: `<html><head><title>${longTitle}</title></head></html>` });
+    _setDnsResolverForTests(DNS_NXDOMAIN);
   });
-  afterAll(restoreFetch);
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
 
   it("truncates title to 200 characters", async () => {
     const r = await domainSeoIntelligence("example.com");
@@ -276,9 +448,13 @@ describe("domainSeoIntelligence — unreachable: fetch throws (connection refuse
 
   beforeAll(async () => {
     stubFetchThrows();
+    _setDnsResolverForTests(DNS_NXDOMAIN);
     r = await domainSeoIntelligence("nonexistent-xyz.invalid");
   });
-  afterAll(restoreFetch);
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
 
   it("sets reachability.http_status to null when fetch throws", () => {
     expect(r.insights.reachability.http_status).toBeNull();
@@ -313,7 +489,7 @@ describe("domainSeoIntelligence — unreachable: fetch throws (connection refuse
   it("recommends REVIEW for an unreachable domain", () => {
     expect(r.recommendations.primary_action).toBe("REVIEW");
   });
-  it("sets user_message for unreachable domain", () => {
+  it("sets user_message to the verify-ownership message for unreachable domain", () => {
     expect(r.recommendations.user_message).toBe(
       "Domain unreachable over HTTPS — verify ownership.",
     );
@@ -331,8 +507,14 @@ describe("domainSeoIntelligence — unreachable: fetch throws (connection refuse
 // ─── Branch 3: HTTP 404 (reachable check fails since 404 >= 400) ─────────────
 
 describe("domainSeoIntelligence — unreachable: HTTP 404 (>= 400 → not reachable)", () => {
-  beforeAll(() => stubFetch404());
-  afterAll(restoreFetch);
+  beforeAll(() => {
+    stubFetch404();
+    _setDnsResolverForTests(DNS_FULL);
+  });
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
 
   it("sets reachability.http_status to 404", async () => {
     const r = await domainSeoIntelligence("example.com");
@@ -345,6 +527,10 @@ describe("domainSeoIntelligence — unreachable: HTTP 404 (>= 400 → not reacha
   it("classifies domain_status as UNREACHABLE for HTTP 404", async () => {
     const r = await domainSeoIntelligence("example.com");
     expect(r.classification.domain_status).toBe("UNREACHABLE");
+  });
+  it("still classifies dns_health as OK when DNS resolves but HTTP is 404", async () => {
+    const r = await domainSeoIntelligence("example.com");
+    expect(r.classification.dns_health).toBe("OK");
   });
   it("recommends REVIEW for HTTP 404 response", async () => {
     const r = await domainSeoIntelligence("example.com");
@@ -363,8 +549,12 @@ describe("domainSeoIntelligence — unreachable: HTTP 404 (>= 400 → not reacha
 describe("domainSeoIntelligence — CDN detection: Cloudflare (cf-ray header present)", () => {
   beforeAll(() => {
     stubFetch200({ cfRay: "abc123-LHR", body: "" });
+    _setDnsResolverForTests(DNS_NXDOMAIN);
   });
-  afterAll(restoreFetch);
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
 
   it("sets cdn to Cloudflare when cf-ray header is present", async () => {
     const r = await domainSeoIntelligence("example.com");
@@ -375,15 +565,30 @@ describe("domainSeoIntelligence — CDN detection: Cloudflare (cf-ray header pre
 describe("domainSeoIntelligence — CDN detection: Fastly (x-served-by starts with 'cache-')", () => {
   beforeAll(() => {
     stubFetch200({ xServedBy: "cache-lhr1234-LHR", body: "" });
+    _setDnsResolverForTests(DNS_NXDOMAIN);
   });
-  afterAll(restoreFetch);
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
 
   it("sets cdn to Fastly when x-served-by starts with 'cache-'", async () => {
     const r = await domainSeoIntelligence("example.com");
     expect(r.insights.infrastructure.cdn).toBe("Fastly");
   });
-  it("does not set cdn to Fastly when x-served-by does NOT start with 'cache-'", async () => {
+});
+
+describe("domainSeoIntelligence — CDN detection: x-served-by NOT 'cache-' prefixed → cdn null", () => {
+  beforeAll(() => {
     stubFetch200({ xServedBy: "production-server-1", body: "" });
+    _setDnsResolverForTests(DNS_NXDOMAIN);
+  });
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
+
+  it("does not set cdn to Fastly when x-served-by does NOT start with 'cache-'", async () => {
     const r = await domainSeoIntelligence("example.com");
     expect(r.insights.infrastructure.cdn).toBeNull();
   });
@@ -392,8 +597,12 @@ describe("domainSeoIntelligence — CDN detection: Fastly (x-served-by starts wi
 describe("domainSeoIntelligence — CDN detection: CloudFront (x-amz-cf-id header present)", () => {
   beforeAll(() => {
     stubFetch200({ xAmzCfId: "AbCdEfGh123456", body: "" });
+    _setDnsResolverForTests(DNS_NXDOMAIN);
   });
-  afterAll(restoreFetch);
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
 
   it("sets cdn to CloudFront when x-amz-cf-id is present", async () => {
     const r = await domainSeoIntelligence("example.com");
@@ -404,8 +613,12 @@ describe("domainSeoIntelligence — CDN detection: CloudFront (x-amz-cf-id heade
 describe("domainSeoIntelligence — CDN detection: no CDN headers → cdn is null", () => {
   beforeAll(() => {
     stubFetch200({ body: "" }); // no cdn headers
+    _setDnsResolverForTests(DNS_NXDOMAIN);
   });
-  afterAll(restoreFetch);
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
 
   it("sets cdn to null when no CDN headers are present", async () => {
     const r = await domainSeoIntelligence("example.com");
@@ -415,10 +628,8 @@ describe("domainSeoIntelligence — CDN detection: no CDN headers → cdn is nul
 
 // ─── Characterization layer ──────────────────────────────────────────────────
 //
-// We use the ".invalid" TLD for the snapshot so DNS always fails predictably
-// (RFC 2606: .invalid is reserved, never resolves). The fetch is stubbed to
-// return HTTP 200 so we capture the "reachable with null DNS" branch. This
-// keeps the snapshot deterministic across network environments.
+// DNS is injected (fully-resolved fixture) and fetch is stubbed, so the snapshot
+// is fully deterministic across all network environments.
 
 describe("characterization: domain-seo-intelligence — locks current behavior, may include bugs", () => {
   beforeAll(() => {
@@ -427,13 +638,15 @@ describe("characterization: domain-seo-intelligence — locks current behavior, 
       cfRay: "abc123-LHR",
       body: "<html><head><title>Test Domain</title></head></html>",
     });
+    _setDnsResolverForTests(DNS_FULL);
   });
-  afterAll(restoreFetch);
+  afterAll(() => {
+    restoreFetch();
+    _restoreDnsResolver();
+  });
 
-  it("full output for reachable domain with null DNS (.invalid TLD, fetch stubbed 200)", async () => {
-    // .invalid TLD: DNS always NXDOMAIN → all dns fields null/0/false
-    // fetch stubbed 200 → reachable=true, cdn=Cloudflare, title=Test Domain
-    const r = await domainSeoIntelligence("test.invalid");
+  it("full output for reachable domain with fully-resolved DNS (injected fixtures)", async () => {
+    const r = await domainSeoIntelligence("example.com");
     expect(maskVolatile(r)).toMatchSnapshot();
   });
 });

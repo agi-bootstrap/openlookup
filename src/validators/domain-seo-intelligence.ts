@@ -16,13 +16,36 @@ import type { ValidatorOutput } from "../lib/handler";
  * For the SEO authority fields (domain_authority, backlinks, monthly_traffic)
  * we return null and disclose the data gap, rather than fabricating numbers.
  */
+
+// --- DNS resolver injection ------------------------------------------------
+// The "real" resolver wraps node:dns/promises. Tests can swap this out via
+// _setDnsResolverForTests without mocking the dns module — clean, scoped to
+// this validator, and works under Bun's test runner. Mirrors the MxResolver
+// injection pattern in src/validators/email.ts.
+export interface DnsResolver {
+  resolveNs: (domain: string) => Promise<string[]>;
+  resolve4: (domain: string) => Promise<string[]>;
+  resolveMx: (domain: string) => Promise<{ exchange: string; priority: number }[]>;
+  resolveTxt: (domain: string) => Promise<string[][]>;
+}
+
+const defaultDnsResolver: DnsResolver = { resolveNs, resolve4, resolveMx, resolveTxt };
+let dnsResolver: DnsResolver = defaultDnsResolver;
+
+export function _setDnsResolverForTests(r: DnsResolver): void {
+  dnsResolver = r;
+}
+export function _restoreDnsResolver(): void {
+  dnsResolver = defaultDnsResolver;
+}
+
 export async function domainSeoIntelligence(domain: string): Promise<ValidatorOutput> {
   const cleanDomain = domain.toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   const [ns, a, mx, txt] = await Promise.all([
-    safe(() => resolveNs(cleanDomain)),
-    safe(() => resolve4(cleanDomain)),
-    safe(() => resolveMx(cleanDomain)),
-    safe(() => resolveTxt(cleanDomain)),
+    safe(() => dnsResolver.resolveNs(cleanDomain)),
+    safe(() => dnsResolver.resolve4(cleanDomain)),
+    safe(() => dnsResolver.resolveMx(cleanDomain)),
+    safe(() => dnsResolver.resolveTxt(cleanDomain)),
   ]);
 
   let httpStatus: number | null = null;
