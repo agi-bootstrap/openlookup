@@ -24,6 +24,7 @@
     "prestart": "bun run web:build"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^0.98.0",
     "@playwright/test": "^1.60.0",
     "@stoplight/spectral-cli": "^6.16.0",
     "@stryker-mutator/core": "^9.6.1",

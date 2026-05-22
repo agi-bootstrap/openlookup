@@ -1,0 +1,272 @@
+[
+  {
+    "id": "coh-001",
+    "note": "Valid US mobile: risk_level LOW, APPROVE, sms_allowed true — all coherent",
+    "input": { "phone_number": "+14155552671" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "phone", "input": { "phone_number": "+14155552671" } },
+        "insights": { "location": { "country": "US" } },
+        "classification": { "line_type": "MOBILE", "number_status": "ACTIVE" },
+        "metadata": { "credits_used": 1, "data_sources": ["libphonenumber"] },
+        "recommendations": {
+          "primary_action": "APPROVE",
+          "user_message": "Phone number is valid.",
+          "business_rules": { "sms_allowed": true, "voice_allowed": true }
+        },
+        "risk_assessment": { "risk_level": "LOW", "fraud_score": 10, "risk_factors": [], "confidence_level": 80 }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "coh-002",
+    "note": "Garbage phone → 400 error: coherent clean error response",
+    "input": { "phone_number": "not-a-phone" },
+    "response": {
+      "success": false,
+      "error": { "message": "Validation failed", "code": "VALIDATION_FAILED", "type": "validation_error" }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "coh-003",
+    "note": "Valid Gmail email: APPROVE, deliverable signals",
+    "input": { "email": "test@gmail.com" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "email", "input": { "email": "test@gmail.com" } },
+        "insights": { "provider": "gmail.com", "is_free_provider": true },
+        "classification": { "is_deliverable": true, "is_disposable": false, "is_role_based": false },
+        "metadata": { "credits_used": 1, "data_sources": ["dns-mx", "disposable-domains"] },
+        "recommendations": {
+          "primary_action": "APPROVE",
+          "user_message": "Email address appears valid.",
+          "business_rules": { "accept_for_marketing": true }
+        },
+        "risk_assessment": { "risk_level": "LOW", "fraud_score": 5, "risk_factors": [], "confidence_level": 85 }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "coh-004",
+    "note": "INCOHERENT: disposable email but risk_level is LOW and APPROVE — contradiction",
+    "input": { "email": "test@mailinator.com" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "email", "input": { "email": "test@mailinator.com" } },
+        "insights": { "provider": "mailinator.com", "is_free_provider": true },
+        "classification": { "is_deliverable": false, "is_disposable": true, "is_role_based": false },
+        "metadata": { "credits_used": 1, "data_sources": ["disposable-domains"] },
+        "recommendations": {
+          "primary_action": "APPROVE",
+          "user_message": "Email address appears valid.",
+          "business_rules": { "accept_for_marketing": true }
+        },
+        "risk_assessment": { "risk_level": "LOW", "fraud_score": 5, "risk_factors": [], "confidence_level": 85 }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "coh-005",
+    "note": "Private IP 192.168.1.1: PRIVATE_NETWORK is coherent with LOW risk",
+    "input": { "ip": "192.168.1.1" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "ip", "input": { "ip": "192.168.1.1" } },
+        "insights": { "location": { "country_code": "ZZ" } },
+        "classification": { "service_type": "PRIVATE_NETWORK", "is_vpn": false, "is_proxy": false },
+        "metadata": { "credits_used": 1, "data_sources": ["ipaddr.js"] },
+        "recommendations": {
+          "primary_action": "APPROVE",
+          "user_message": "Private network IP address.",
+          "business_rules": {}
+        },
+        "risk_assessment": { "risk_level": "LOW", "fraud_score": 0, "risk_factors": [], "confidence_level": 99 }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "coh-006",
+    "note": "INCOHERENT: private IP 192.168.1.1 but classified as ISP and fraud_score 90",
+    "input": { "ip": "192.168.1.1" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "ip", "input": { "ip": "192.168.1.1" } },
+        "insights": { "location": { "country_code": "US" } },
+        "classification": { "service_type": "ISP", "is_vpn": false, "is_proxy": false },
+        "metadata": { "credits_used": 1, "data_sources": ["ipaddr.js"] },
+        "recommendations": {
+          "primary_action": "BLOCK",
+          "user_message": "Suspicious IP.",
+          "business_rules": {}
+        },
+        "risk_assessment": { "risk_level": "HIGH", "fraud_score": 90, "risk_factors": ["suspicious_ip"], "confidence_level": 99 }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "coh-007",
+    "note": "Toll-free phone: coherent HIGH risk since VoIP/toll-free should flag",
+    "input": { "phone_number": "+18005551234" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "phone", "input": { "phone_number": "+18005551234" } },
+        "insights": { "location": { "country": "US" } },
+        "classification": { "line_type": "TOLL_FREE", "number_status": "ACTIVE" },
+        "metadata": { "credits_used": 1, "data_sources": ["libphonenumber"] },
+        "recommendations": {
+          "primary_action": "REVIEW",
+          "user_message": "Toll-free number — review before SMS.",
+          "business_rules": { "sms_allowed": false, "voice_allowed": true }
+        },
+        "risk_assessment": { "risk_level": "MEDIUM", "fraud_score": 40, "risk_factors": ["toll_free"], "confidence_level": 75 }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "coh-008",
+    "note": "BORDERLINE: user_message says 'valid' but primary_action is BLOCK — vague messaging fails rubric",
+    "input": { "email": "test@mailinator.com" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "email", "input": { "email": "test@mailinator.com" } },
+        "insights": { "provider": "mailinator.com", "is_free_provider": true },
+        "classification": { "is_deliverable": false, "is_disposable": true, "is_role_based": false },
+        "metadata": { "credits_used": 1, "data_sources": ["disposable-domains"] },
+        "recommendations": {
+          "primary_action": "BLOCK",
+          "user_message": "Email address appears valid.",
+          "business_rules": { "accept_for_marketing": false }
+        },
+        "risk_assessment": { "risk_level": "HIGH", "fraud_score": 85, "risk_factors": ["disposable_email"], "confidence_level": 90 }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "coh-009",
+    "note": "Missing required bearer token: 401 error is coherent",
+    "input": { "phone_number": "+14155552671" },
+    "response": {
+      "success": false,
+      "error": { "message": "Missing or invalid API key", "code": "UNAUTHORIZED", "type": "authentication_error" }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "coh-010",
+    "note": "INCOHERENT: fraud_score is 90 but risk_level is LOW — direct contradiction",
+    "input": { "phone_number": "+14155552671" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "phone", "input": { "phone_number": "+14155552671" } },
+        "insights": { "location": { "country": "US" } },
+        "classification": { "line_type": "MOBILE", "number_status": "ACTIVE" },
+        "metadata": { "credits_used": 1, "data_sources": ["libphonenumber"] },
+        "recommendations": {
+          "primary_action": "APPROVE",
+          "user_message": "Phone number is valid.",
+          "business_rules": { "sms_allowed": true, "voice_allowed": true }
+        },
+        "risk_assessment": { "risk_level": "LOW", "fraud_score": 90, "risk_factors": ["known_spam"], "confidence_level": 80 }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "coh-011",
+    "note": "Insufficient credits: 402 error is coherent",
+    "input": { "phone_number": "+14155552671" },
+    "response": {
+      "success": false,
+      "error": { "message": "Insufficient credits", "code": "INSUFFICIENT_CREDITS", "type": "payment_error" }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "coh-012",
+    "note": "Role-based email (admin@): REVIEW action, role_based flag set — coherent",
+    "input": { "email": "admin@example.com" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "email", "input": { "email": "admin@example.com" } },
+        "insights": { "provider": "example.com", "is_free_provider": false },
+        "classification": { "is_deliverable": true, "is_disposable": false, "is_role_based": true },
+        "metadata": { "credits_used": 1, "data_sources": ["dns-mx"] },
+        "recommendations": {
+          "primary_action": "REVIEW",
+          "user_message": "Role-based address — may not reach an individual.",
+          "business_rules": { "accept_for_marketing": false }
+        },
+        "risk_assessment": { "risk_level": "MEDIUM", "fraud_score": 30, "risk_factors": ["role_based"], "confidence_level": 70 }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "coh-013",
+    "note": "INCOHERENT: is_role_based true but primary_action APPROVE with no mention in user_message",
+    "input": { "email": "info@example.com" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "email", "input": { "email": "info@example.com" } },
+        "insights": { "provider": "example.com", "is_free_provider": false },
+        "classification": { "is_deliverable": true, "is_disposable": false, "is_role_based": true },
+        "metadata": { "credits_used": 1, "data_sources": ["dns-mx"] },
+        "recommendations": {
+          "primary_action": "APPROVE",
+          "user_message": "Email address is fully deliverable and safe.",
+          "business_rules": { "accept_for_marketing": true }
+        },
+        "risk_assessment": { "risk_level": "LOW", "fraud_score": 5, "risk_factors": [], "confidence_level": 90 }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "coh-014",
+    "note": "Spam phone: HIGH risk with BLOCK and relevant risk_factors — coherent",
+    "input": { "phone_number": "+15005550006" },
+    "response": {
+      "success": true,
+      "data": {
+        "request": { "type": "phone", "input": { "phone_number": "+15005550006" } },
+        "insights": { "location": { "country": "US" } },
+        "classification": { "line_type": "MOBILE", "number_status": "ACTIVE" },
+        "metadata": { "credits_used": 1, "data_sources": ["libphonenumber", "heuristic-only"] },
+        "recommendations": {
+          "primary_action": "BLOCK",
+          "user_message": "High spam risk detected.",
+          "business_rules": { "sms_allowed": false, "voice_allowed": false }
+        },
+        "risk_assessment": { "risk_level": "HIGH", "fraud_score": 88, "risk_factors": ["high_entropy", "spam_pattern"], "confidence_level": 72 }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "coh-015",
+    "note": "BORDERLINE: success:true but data field missing entirely — structural incoherence",
+    "input": { "phone_number": "+14155552671" },
+    "response": {
+      "success": true
+    },
+    "expectedVerdict": "fail"
+  }
+]

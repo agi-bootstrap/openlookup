@@ -1,0 +1,246 @@
+[
+  {
+    "id": "doc-001",
+    "note": "Phone endpoint doc matches observed behavior: valid mobile → 200 with envelope",
+    "docExcerpt": "POST /api/v1/phone — Parse a phone number with libphonenumber-js and return validity, country, line type (mobile/landline/VoIP/toll-free), E.164 form, and risk scoring. Format-invalid input returns HTTP 400 with VALIDATION_FAILED.",
+    "request": { "method": "POST", "path": "/api/v1/phone", "body": { "phone_number": "+14155552671" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "phone" },
+          "classification": { "line_type": "MOBILE" },
+          "risk_assessment": { "risk_level": "LOW" }
+        }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "doc-002",
+    "note": "Phone 400 doc matches observed behavior: invalid input → VALIDATION_FAILED",
+    "docExcerpt": "Format-invalid input returns HTTP 400 with VALIDATION_FAILED.",
+    "request": { "method": "POST", "path": "/api/v1/phone", "body": { "phone_number": "not-a-phone" } },
+    "response": {
+      "status": 400,
+      "body": {
+        "success": false,
+        "error": { "code": "VALIDATION_FAILED", "type": "validation_error" }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "doc-003",
+    "note": "Email disposable doc matches behavior: returns 200 with classification not 400",
+    "docExcerpt": "POST /api/v1/email — Check syntax + DNS MX + disposable-domain list. Format-invalid (no @, control chars) returns HTTP 400; semantically invalid but shape-OK (no MX) returns HTTP 200 with low quality scores.",
+    "request": { "method": "POST", "path": "/api/v1/email", "body": { "email": "test@mailinator.com" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "email" },
+          "classification": { "is_disposable": true }
+        }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "doc-004",
+    "note": "DOC MISMATCH: doc says phone endpoint returns risk_level but response has no risk_assessment",
+    "docExcerpt": "POST /api/v1/phone — Returns validity, country, line type, E.164 form, and risk scoring.",
+    "request": { "method": "POST", "path": "/api/v1/phone", "body": { "phone_number": "+14155552671" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "phone" },
+          "classification": { "line_type": "MOBILE" }
+        }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "doc-005",
+    "note": "IP private network doc matches behavior",
+    "docExcerpt": "POST /api/v1/ip — Private/loopback/link-local ranges return classification.service_type=PRIVATE_NETWORK.",
+    "request": { "method": "POST", "path": "/api/v1/ip", "body": { "ip": "192.168.1.1" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "ip" },
+          "classification": { "service_type": "PRIVATE_NETWORK" }
+        }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "doc-006",
+    "note": "DOC MISMATCH: doc says PRIVATE_NETWORK for private IPs but response shows ISP",
+    "docExcerpt": "POST /api/v1/ip — Private/loopback/link-local ranges return classification.service_type=PRIVATE_NETWORK.",
+    "request": { "method": "POST", "path": "/api/v1/ip", "body": { "ip": "192.168.1.1" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "ip" },
+          "classification": { "service_type": "ISP" }
+        }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "doc-007",
+    "note": "Success-based billing: stub endpoints return credits_used 0 as documented",
+    "docExcerpt": "For success-based-billing endpoints (mobile-finder, phone-append, email-append, reverse-phone-lookup, search-intent-lookup), metadata.credits_used: 0 is normal when no result is found — this is not an error.",
+    "request": { "method": "POST", "path": "/api/v1/phone-append", "body": { "first_name": "Jane", "last_name": "Smith", "zip": "94102" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "phone-append" },
+          "metadata": { "credits_used": 0 }
+        }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "doc-008",
+    "note": "DOC MISMATCH: doc says 401 on missing auth, but response is 200 success with no auth",
+    "docExcerpt": "Auth: Authorization: Bearer <key>",
+    "request": { "method": "POST", "path": "/api/v1/phone", "body": { "phone_number": "+14155552671" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": { "request": { "type": "phone" } }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "doc-009",
+    "note": "Heuristic-only data source documented to appear for phone-spam",
+    "docExcerpt": "POST /api/v1/phone-spam — Heuristic-only scoring using digit-entropy + line-type signals. data_sources will include 'heuristic-only'.",
+    "request": { "method": "POST", "path": "/api/v1/phone-spam", "body": { "phone_number": "+14155552671" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "phone-spam" },
+          "metadata": { "data_sources": ["libphonenumber", "heuristic-only"] }
+        }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "doc-010",
+    "note": "DOC MISMATCH: phone-spam doc says heuristic-only in data_sources, but response shows paid-feed",
+    "docExcerpt": "POST /api/v1/phone-spam — data_sources will include 'heuristic-only'.",
+    "request": { "method": "POST", "path": "/api/v1/phone-spam", "body": { "phone_number": "+14155552671" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "phone-spam" },
+          "metadata": { "data_sources": ["third-party-spam-db"] }
+        }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "doc-011",
+    "note": "Error envelope shape documented correctly — observed error matches",
+    "docExcerpt": "Error envelope is {success:false, error:{message,code,type}}.",
+    "request": { "method": "POST", "path": "/api/v1/phone", "body": { "phone_number": "garbage" } },
+    "response": {
+      "status": 400,
+      "body": {
+        "success": false,
+        "error": { "message": "Validation failed", "code": "VALIDATION_FAILED", "type": "validation_error" }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "doc-012",
+    "note": "DOC MISMATCH: doc says error has {message,code,type} but response omits type",
+    "docExcerpt": "Error envelope is {success:false, error:{message,code,type}}.",
+    "request": { "method": "POST", "path": "/api/v1/email", "body": {} },
+    "response": {
+      "status": 400,
+      "body": {
+        "success": false,
+        "error": { "message": "Validation failed", "code": "VALIDATION_FAILED" }
+      }
+    },
+    "expectedVerdict": "fail"
+  },
+  {
+    "id": "doc-013",
+    "note": "Rate limit 429 response documented correctly",
+    "docExcerpt": "POST endpoints return 429 when rate limit exceeded.",
+    "request": { "method": "POST", "path": "/api/v1/phone", "body": { "phone_number": "+14155552671" } },
+    "response": {
+      "status": 429,
+      "body": {
+        "success": false,
+        "error": { "message": "Rate limit exceeded", "code": "RATE_LIMITED", "type": "rate_limit_error" }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "doc-014",
+    "note": "MaxMind GeoLite2 fallback: country_code ZZ when DB missing is documented behavior",
+    "docExcerpt": "POST /api/v1/ip — Backed by MaxMind GeoLite2 when available; degrades to country_code=ZZ if missing.",
+    "request": { "method": "POST", "path": "/api/v1/ip", "body": { "ip": "8.8.8.8" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "ip" },
+          "insights": { "location": { "country_code": "ZZ" } }
+        }
+      }
+    },
+    "expectedVerdict": "pass"
+  },
+  {
+    "id": "doc-015",
+    "note": "DOC MISMATCH: success envelope doc says data.insights but response has no insights key",
+    "docExcerpt": "Success envelope is {success:true, data:{request, insights, classification, metadata, recommendations, risk_assessment}}.",
+    "request": { "method": "POST", "path": "/api/v1/phone", "body": { "phone_number": "+14155552671" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "success": true,
+        "data": {
+          "request": { "type": "phone" },
+          "classification": { "line_type": "MOBILE" },
+          "metadata": { "credits_used": 1 },
+          "recommendations": { "primary_action": "APPROVE" },
+          "risk_assessment": { "risk_level": "LOW" }
+        }
+      }
+    },
+    "expectedVerdict": "fail"
+  }
+]
