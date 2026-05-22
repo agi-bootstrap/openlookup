@@ -25,8 +25,16 @@ export interface WindowSpec {
   getKey: (c: Context) => string | null;
 }
 
+/**
+ * Every sliding-window bucket created via createRateLimiter, tracked so the
+ * test-only reset helper can clear them all. Holds references only — never
+ * read in production.
+ */
+const allWindowBuckets: Map<string, number[]>[] = [];
+
 export function createRateLimiter(spec: WindowSpec): MiddlewareHandler {
   const buckets = new Map<string, number[]>();
+  allWindowBuckets.push(buckets);
 
   return async (c, next) => {
     const key = spec.getKey(c);
@@ -166,9 +174,12 @@ export const failedAuthRateLimit: MiddlewareHandler = async (c, next) => {
 };
 
 /**
- * Test-only helper: reset all in-memory buckets between test cases.
- * Not exported through any public surface — only used inside tests.
+ * Test-only helper: reset all in-memory buckets between test cases — the
+ * per-IP/per-key sliding windows AND the failed-auth windows. Without this the
+ * module-global buckets accumulate across every file in a `bun test` run and
+ * eventually 429 unrelated tests. Not exported through any public surface.
  */
 export function __resetRateLimitBucketsForTests(): void {
   failedAuthBuckets.clear();
+  for (const b of allWindowBuckets) b.clear();
 }
