@@ -267,7 +267,7 @@ risk for future endpoints, third-party integrations, or tooling that iterates
 
 ### Exposing test / counterexample
 
-`tests/property/cache-credits.property.test.ts` — property:
+Originally surfaced by `tests/property/cache-credits.property.test.ts` — property
 `"different endpoints do not share cache buckets"`, fast-check seed 424242.
 
 Fast-check shrunk the failing case to:
@@ -277,6 +277,22 @@ Counterexample: [" ", "constructor", " "]
 ```
 
 Meaning: ep1 = `" "`, ep2 = `"constructor"`, input = `" "`.
+
+### Permanent regression guard
+
+The property-test arbitrary `arbEndpointName` deliberately EXCLUDES prototype
+property names (to keep the property's other assertions noise-free), so the
+property suite no longer fails if the fix is reverted. The fix is therefore
+pinned by an explicit example-based regression block:
+
+`tests/lib/result-cache.test.ts` →
+`"result-cache — Finding 4 regression: Object.prototype keys as endpoint"`.
+
+It calls `setCached` / `getCached` with each dangerous endpoint name
+(`constructor`, `__proto__`, `hasOwnProperty`, `prototype`, `toString`,
+`valueOf`, `isPrototypeOf`, `propertyIsEnumerable`) and asserts (a) no throw,
+(b) the entry round-trips, (c) no cross-bucket leak. Reverting `result-cache.ts`
+to `const caches = {}` fails 23 assertions in this block — verified.
 
 With `const caches = {}`:
 - `caches["constructor"]` returns `Object.prototype.constructor` (a `Function`)

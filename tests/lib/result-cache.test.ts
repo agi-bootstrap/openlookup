@@ -214,3 +214,67 @@ describe("result-cache — overwrite / update semantics", () => {
     expect(hit?.insights).toEqual({ version: 2 });
   });
 });
+
+// ---------------------------------------------------------------------------
+// Regression — Finding 4: prototype-property names as endpoint must not crash
+//
+// The `caches` lookup object in result-cache.ts MUST be created with
+// Object.create(null). A plain `{}` inherits Object.prototype, so an endpoint
+// named "constructor" (or "__proto__", "toString", etc.) resolves
+// `caches[endpoint]` to an inherited prototype value (e.g. a Function) instead
+// of `undefined`. bucketFor() then returns that non-LruCache value and crashes
+// on `.get()` / `.set()`.
+//
+// fast-check originally surfaced this via the counterexample
+// [" ", "constructor", " "]. These tests pin the fix: revert result-cache.ts's
+// `caches` to `{}` and EVERY assertion in this block fails.
+// ---------------------------------------------------------------------------
+
+describe("result-cache — Finding 4 regression: Object.prototype keys as endpoint", () => {
+  // Every dangerous inherited property name on a plain object.
+  const DANGEROUS_ENDPOINTS = [
+    "constructor",
+    "__proto__",
+    "hasOwnProperty",
+    "prototype",
+    "toString",
+    "valueOf",
+    "isPrototypeOf",
+    "propertyIsEnumerable",
+  ];
+
+  for (const endpoint of DANGEROUS_ENDPOINTS) {
+    it(`setCached does not throw for endpoint "${endpoint}"`, () => {
+      const entry = makeEntry({ insights: { ep: endpoint } });
+      expect(() => setCached(endpoint, "some-input", entry)).not.toThrow();
+    });
+
+    it(`getCached does not throw for endpoint "${endpoint}"`, () => {
+      expect(() => getCached(endpoint, "some-input")).not.toThrow();
+    });
+
+    it(`round-trips an entry under endpoint "${endpoint}"`, () => {
+      const entry = makeEntry({ insights: { marker: `value-for-${endpoint}` } });
+      setCached(endpoint, "round-trip-key", entry);
+      const hit = getCached(endpoint, "round-trip-key");
+      // The entry must come back — not undefined, not an inherited prototype value.
+      expect(hit).toBeDefined();
+      expect(hit?.insights).toEqual({ marker: `value-for-${endpoint}` });
+    });
+  }
+
+  it("a prototype-named endpoint does not leak into a real endpoint's bucket", () => {
+    // Store under "constructor" and a normal endpoint with the SAME input key.
+    setCached("constructor", "collide", makeEntry({ insights: { src: "constructor" } }));
+    setCached("phone", "collide", makeEntry({ insights: { src: "phone" } }));
+
+    expect(getCached("constructor", "collide")?.insights).toEqual({ src: "constructor" });
+    expect(getCached("phone", "collide")?.insights).toEqual({ src: "phone" });
+  });
+
+  it("getCached returns undefined (not an inherited value) for an unset prototype-named endpoint", () => {
+    // Fresh state (beforeEach clears). Nothing set for "toString".
+    const hit = getCached("toString", "never-set");
+    expect(hit).toBeUndefined();
+  });
+});

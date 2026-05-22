@@ -23,7 +23,14 @@
  */
 import { describe, it, expect, beforeAll } from "bun:test";
 import * as fc from "fast-check";
-import { PROP_CONFIG, arbRequestBody, arbArbitraryString } from "./arbitraries";
+import {
+  PROP_CONFIG,
+  arbRequestBody,
+  arbArbitraryString,
+  arbEmail,
+  arbIPv4,
+  arbIPv6,
+} from "./arbitraries";
 import { ENDPOINT_PATHS, FIXTURES } from "../helpers/fixtures";
 import { seedKeyAndOrg, callApi, app } from "../helpers/app";
 
@@ -217,17 +224,61 @@ describe("property: missing required fields → 400 MISSING_FIELD or INVALID_INP
 describe("property: extra unknown fields → 400", () => {
   const ipHdr = nextIp();
 
-  it("/api/v1/phone — extra field → 400", async () => {
-    const res = await callApi(
-      "/api/v1/phone",
-      { phone_number: "+14155552671", totally_unknown_field: "foo" },
-      token,
-      "POST",
-      ipHdr,
+  // Representative sample across the schema families: PhoneReq, EmailReq, IpReq,
+  // NameAddrReq, QueryReq. All routes use `.strict()`, so any unrecognized key
+  // must be rejected with 400 — never silently accepted, never 5xx.
+  const CASES: Array<{ path: string; validBody: Record<string, unknown> }> = [
+    { path: "/api/v1/phone", validBody: { phone_number: "+14155552671" } },
+    { path: "/api/v1/email", validBody: { email: "test@gmail.com" } },
+    { path: "/api/v1/ip", validBody: { ip: "8.8.8.8" } },
+    { path: "/api/v1/hlr-lookup", validBody: { phone_number: "+14155552671" } },
+    {
+      path: "/api/v1/phone-append",
+      validBody: { first_name: "Jane", last_name: "Smith", zip: "94102" },
+    },
+    {
+      path: "/api/v1/search-intent-lookup",
+      validBody: { query: "best phone validation API" },
+    },
+  ];
+
+  for (const { path, validBody } of CASES) {
+    it(`${path} — extra unknown field → 400`, async () => {
+      const res = await callApi(
+        path,
+        { ...validBody, totally_unknown_field: "foo" },
+        token,
+        "POST",
+        ipHdr,
+      );
+      // Strict schema (.strict()) rejects unrecognized keys.
+      expect(res.status, `${path}: extra field must yield 400`).toBe(400);
+      expect(is5xx(res.status)).toBe(false);
+    });
+  }
+
+  it("property: a fuzzed extra-key name never bypasses .strict() (phone)", async () => {
+    const localIp = nextIp();
+    await fc.assert(
+      fc.asyncProperty(
+        // Random extra key name — never a known schema field.
+        fc.string({ minLength: 1, maxLength: 30 }).filter(
+          (k) => k !== "phone_number" && k !== "bypass_cache",
+        ),
+        async (extraKey) => {
+          const res = await callApi(
+            "/api/v1/phone",
+            { phone_number: "+14155552671", [extraKey]: "x" },
+            token,
+            "POST",
+            localIp,
+          );
+          expect(is5xx(res.status)).toBe(false);
+          expect(res.status).toBe(400);
+        },
+      ),
+      FUZZ_CONFIG,
     );
-    // Strict schema (.strict()) rejects unrecognized keys
-    expect(res.status).toBe(400);
-    expect(is5xx(res.status)).toBe(false);
   });
 });
 
@@ -362,7 +413,7 @@ describe("property: arbitrary strings in required fields → never 5xx", () => {
     );
   });
 
-  it("email endpoints survive arbitrary email-like strings", async () => {
+  it("email endpoints survive domain-specific email inputs (valid + edge)", async () => {
     const emailEndpoints = [
       "/api/v1/email",
       "/api/v1/reverse-email-append",
@@ -371,7 +422,9 @@ describe("property: arbitrary strings in required fields → never 5xx", () => {
     await fc.assert(
       fc.asyncProperty(
         fc.constantFrom(...emailEndpoints),
-        arbArbitraryString.filter((s) => s.length >= 1 && s.length <= 254),
+        // arbEmail mixes RFC-valid addresses with edge cases (missing @,
+        // multiple @, empty, role-based). Capped to the route's 254-char limit.
+        arbEmail.filter((s) => s.length >= 1 && s.length <= 254),
         async (path, email) => {
           const res = await callApi(path, { email }, token, "POST", ipHdr);
           expect(is5xx(res.status), `${path} with email="${email.slice(0, 40)}" must not 5xx`).toBe(false);
@@ -381,16 +434,62 @@ describe("property: arbitrary strings in required fields → never 5xx", () => {
     );
   });
 
-  it("ip endpoints survive arbitrary ip-like strings", async () => {
+  it("email endpoints survive arbitrary adversarial strings in the email field", async () => {
+    const ipHdr = nextIp();
+    await fc.assert(
+      fc.asyncProperty(
+        arbArbitraryString.filter((s) => s.length >= 1 && s.length <= 254),
+        async (email) => {
+          const res = await callApi("/api/v1/email", { email }, token, "POST", ipHdr);
+          expect(is5xx(res.status), `email="${email.slice(0, 40)}" must not 5xx`).toBe(false);
+        },
+      ),
+      FUZZ_CONFIG,
+    );
+  });
+
+  it("ip endpoints survive domain-specific IPv4 inputs (valid + edge)", async () => {
     const ipEndpoints = ["/api/v1/ip", "/api/v1/reverse-ip-append"];
     const ipHdr = nextIp();
     await fc.assert(
       fc.asyncProperty(
         fc.constantFrom(...ipEndpoints),
-        arbArbitraryString.filter((s) => s.length >= 1 && s.length <= 64),
+        // arbIPv4 mixes valid IPv4, private ranges, out-of-range octets, garbage.
+        arbIPv4.filter((s) => s.length >= 1 && s.length <= 64),
         async (path, ip) => {
           const res = await callApi(path, { ip }, token, "POST", ipHdr);
           expect(is5xx(res.status), `${path} with ip="${ip.slice(0, 40)}" must not 5xx`).toBe(false);
+        },
+      ),
+      FUZZ_CONFIG,
+    );
+  });
+
+  it("ip endpoints survive domain-specific IPv6 inputs (valid + edge)", async () => {
+    const ipEndpoints = ["/api/v1/ip", "/api/v1/reverse-ip-append"];
+    const ipHdr = nextIp();
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom(...ipEndpoints),
+        // arbIPv6 mixes valid IPv6, IPv4-mapped, link-local, garbage.
+        arbIPv6.filter((s) => s.length >= 1 && s.length <= 64),
+        async (path, ip) => {
+          const res = await callApi(path, { ip }, token, "POST", ipHdr);
+          expect(is5xx(res.status), `${path} with ip="${ip.slice(0, 40)}" must not 5xx`).toBe(false);
+        },
+      ),
+      FUZZ_CONFIG,
+    );
+  });
+
+  it("ip endpoints survive arbitrary adversarial strings in the ip field", async () => {
+    const ipHdr = nextIp();
+    await fc.assert(
+      fc.asyncProperty(
+        arbArbitraryString.filter((s) => s.length >= 1 && s.length <= 64),
+        async (ip) => {
+          const res = await callApi("/api/v1/ip", { ip }, token, "POST", ipHdr);
+          expect(is5xx(res.status), `ip="${ip.slice(0, 40)}" must not 5xx`).toBe(false);
         },
       ),
       FUZZ_CONFIG,

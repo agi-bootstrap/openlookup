@@ -321,8 +321,14 @@ describe("property: checkSyntax — rejection stable under whitespace/case", () 
       PROP_CONFIG,
     );
   });
+});
 
-  it("fraud_score from hlrLookup always in [0, 100]", () => {
+// ---------------------------------------------------------------------------
+// 3b. fraud_score bounds — explicit per-validator [0, 100] invariant
+// ---------------------------------------------------------------------------
+
+describe("property: fraud_score is always within [0, 100]", () => {
+  it("hlrLookup fraud_score in [0, 100] for arbitrary input", () => {
     fc.assert(
       fc.property(arbArbitraryString, (input) => {
         const r = hlrLookup(input);
@@ -334,7 +340,7 @@ describe("property: checkSyntax — rejection stable under whitespace/case", () 
     );
   });
 
-  it("fraud_score from detectSpamHeuristics always in [0, 100]", () => {
+  it("detectSpamHeuristics fraud_score in [0, 100] for arbitrary input", () => {
     fc.assert(
       fc.property(arbArbitraryString, (input) => {
         const r = detectSpamHeuristics(input);
