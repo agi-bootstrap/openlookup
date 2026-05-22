@@ -2,3 +2,4 @@
 preload = "./tests/_setup.ts"
 coverageReporter = ["text", "lcov"]
 coverageSkipTestFiles = true
+coverageThreshold = { lines = 0.60, functions = 0.54 }

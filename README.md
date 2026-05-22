@@ -175,11 +175,34 @@ Before deploying, walk through [`PRODUCTION.md`](PRODUCTION.md). Highlights:
 ## Tests
 
 ```bash
-bun run test:all                    # full backend suite — 275 pass, 5 skip (GeoLite2 missing)
-bun run test:integration            # cross-endpoint coverage + MCP HTTP end-to-end
-bun run web:test                    # frontend (Vitest)
-bun run e2e                         # Playwright end-to-end (signup → key → API → history)
+bun run test:all          # deterministic offline backend suite — ~1653 pass, 7 skip
+bun run test:coverage     # same suite + coverage report (backend)
+bun run test:mutation     # StrykerJS mutation testing (~80% mutation score)
+bun run test:llm          # opt-in LLM-as-judge semantic suite (needs ANTHROPIC_API_KEY)
+bun run web:test          # frontend Vitest suite — 147 pass
+bun run e2e               # Playwright end-to-end (signup → key → API → history)
 ```
+
+**Test layers:**
+
+| Layer | Tool | Count | Notes |
+|---|---|---|---|
+| Unit | Bun test | ~1400 | validators, middleware, routes, lib |
+| Integration | Bun test | ~83 | cross-endpoint, cache flows, MCP HTTP |
+| Property / fuzz | fast-check | ~143 | fixed seed 424242, 200 runs |
+| LLM semantic | Anthropic SDK | ~30 | opt-in; requires `ANTHROPIC_API_KEY` |
+| Web (React) | Vitest + jsdom | 147 | components, pages, API client |
+| E2E | Playwright | smoke | signup → key → API → history |
+
+**Running the opt-in LLM suite:**
+
+```bash
+ANTHROPIC_API_KEY=sk-ant-... bun run test:llm
+```
+
+Evaluates validator output quality, documentation accuracy, and calibration using
+`claude-sonnet-4-6` as judge. Skipped automatically when `ANTHROPIC_API_KEY`
+is absent.
 
 ## License
 

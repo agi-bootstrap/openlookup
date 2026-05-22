@@ -1,8 +1,16 @@
 # Test Findings
 
-Bugs and behavioral issues surfaced by the comprehensive test suite. Each entry
-records the symptom, the exposing test, the root cause, the fix, and the commits.
-New findings are appended below.
+**4 confirmed findings (all fixed). 2 observations (product decisions pending).**
+
+- Finding 1: `phone-spam` — `voice_allowed: true` for unparseable numbers (fixed)
+- Finding 2: `website-contacts-scraper` — social URLs in `href` attributes silently dropped (fixed)
+- Finding 3: `runHandler` — `credits_used` overcounts when no org is linked to key (fixed)
+- Finding 4: `result-cache` — `Object.prototype` key names crash the LRU bucket lookup (fixed)
+- Observation 1: `email-rich` — `allow_marketing` is not gated on `!free` (pending product decision)
+- Observation 2: `StdioServerTransport` — malformed JSON lines are silently discarded (SDK behaviour, no fix)
+
+Bugs and behavioral issues surfaced by the comprehensive test suite. Each finding records the
+symptom, the exposing test, the root cause, the fix, and the commits.
 
 ---
 
@@ -177,72 +185,6 @@ only the no-org path changes, from `1` to the correct `0`. Verified by the
 
 ---
 
-## Observations (ambiguous — needs product decision)
-
-Behaviors that look inconsistent but are NOT confirmed bugs. They are pinned by
-characterization / spec tests at their current values and recorded here so a
-product owner can decide whether they are intentional. No source change made.
-
-### Observation 1 — `email-rich`: `allow_marketing` is not gated on `!free`
-
-- **Component:** `src/validators/email-rich.ts` — `validateEmailRich()`,
-  `recommendations.business_rules.allow_marketing`
-- **Status:** Left as-is — pending a product decision
-
-`allow_marketing` is computed as `validForUse && !roleBased`. Several sibling
-fields in the same function — `intelligence.b2b_indicator`,
-`intelligence.lead_score`, `quality.professional_format`, and
-`classification.engagement_potential` — additionally gate on `!free`, excluding
-free/consumer providers (gmail.com, yahoo.com, …). `allow_marketing` does not.
-
-As a result, a valid free-provider address (e.g. `user@gmail.com`) returns
-`allow_marketing: true` while returning `b2b_indicator: false` and
-`lead_score: 0`. The inconsistency is real, but it is plausibly intentional:
-marketing to free/consumer email is a normal, expected practice, whereas B2B
-lead-scoring signals legitimately should exclude consumer mailboxes. This is
-unlike Finding 1, where the behavior was unambiguously wrong.
-
-Pinned by `tests/validators/email-rich.test.ts` →
-`validateEmailRich — free provider (gmail.com), MX present > allow_marketing is
-true for valid free-provider address (DOCUMENTED OBSERVATION)`, which asserts
-the current `true` value and carries a comment flagging the ambiguity.
-
-No fix applied. If the product intent is that marketing should also exclude free
-providers, change the source to `validForUse && !roleBased && !free` and update
-that test.
-
----
-
-### Observation 2 — `StdioServerTransport`: malformed JSON lines are silently discarded
-
-- **Component:** `@modelcontextprotocol/sdk` — `StdioServerTransport`; surfaced via `src/mcp/bin-stdio.ts`
-- **Status:** Left as-is — SDK behaviour, not a bug in `bin-stdio.ts`
-
-`StdioServerTransport` (the MCP stdio transport used by `bin-stdio.ts`) silently
-discards lines that are not valid JSON. It emits no error response on stdout when
-a malformed line is received; the server simply continues and processes subsequent
-valid JSON-RPC messages normally.
-
-This differs from `WebStandardStreamableHTTPServerTransport` (used by
-`http-transport.ts`) which returns a proper `{ jsonrpc: "2.0", error: { code:
--32700, message: "Parse error: Invalid JSON" }, id: null }` body to the HTTP
-caller.
-
-The asymmetry is an MCP SDK internal design choice — not a bug in the
-`openlookup` transport layer. Both transports protect the server from crashing
-on bad input; they just differ in whether the parse error is surfaced to the
-caller.
-
-Pinned by `tests/mcp/bin-stdio.test.ts` →
-`bin-stdio subprocess — malformed stdin input > silently discards a non-JSON line
-and continues to serve valid requests`, which verifies that (a) no stdout output
-is produced for the bad line, and (b) the server keeps running and correctly
-handles the next valid request.
-
-No fix applied.
-
----
-
 ## Finding 4 — `result-cache`: prototype property names shadow LRU cache buckets
 
 - **Component:** `src/lib/result-cache.ts` — `const caches` declaration
@@ -325,6 +267,71 @@ exist, so only explicitly-set bucket entries are visible.
 
 ### Commits
 
-Property test counterexample was the discovery signal; `Object.create(null)` is
-the fix. Both land together in:
-`test: property-based + fuzz suites (validators, envelope, cache/credits, HTTP boundary)`
+- Discovery + source fix: `5d3d86f` — `test: property-based + fuzz suites (validators, envelope, cache/credits, HTTP boundary)`
+- Regression pin: `b89524d` — `test: pin constructor-key regression + tighten property suite`
+
+---
+
+## Observations (ambiguous — needs product decision)
+
+Behaviors that look inconsistent but are NOT confirmed bugs. They are pinned by
+characterization / spec tests at their current values and recorded here so a
+product owner can decide whether they are intentional. No source change made.
+
+### Observation 1 — `email-rich`: `allow_marketing` is not gated on `!free`
+
+- **Component:** `src/validators/email-rich.ts` — `validateEmailRich()`,
+  `recommendations.business_rules.allow_marketing`
+- **Status:** Left as-is — pending a product decision
+
+`allow_marketing` is computed as `validForUse && !roleBased`. Several sibling
+fields in the same function — `intelligence.b2b_indicator`,
+`intelligence.lead_score`, `quality.professional_format`, and
+`classification.engagement_potential` — additionally gate on `!free`, excluding
+free/consumer providers (gmail.com, yahoo.com, …). `allow_marketing` does not.
+
+As a result, a valid free-provider address (e.g. `user@gmail.com`) returns
+`allow_marketing: true` while returning `b2b_indicator: false` and
+`lead_score: 0`. The inconsistency is real, but it is plausibly intentional:
+marketing to free/consumer email is a normal, expected practice, whereas B2B
+lead-scoring signals legitimately should exclude consumer mailboxes. This is
+unlike Finding 1, where the behavior was unambiguously wrong.
+
+Pinned by `tests/validators/email-rich.test.ts` →
+`validateEmailRich — free provider (gmail.com), MX present > allow_marketing is
+true for valid free-provider address (DOCUMENTED OBSERVATION)`, which asserts
+the current `true` value and carries a comment flagging the ambiguity.
+
+No fix applied. If the product intent is that marketing should also exclude free
+providers, change the source to `validForUse && !roleBased && !free` and update
+that test.
+
+---
+
+### Observation 2 — `StdioServerTransport`: malformed JSON lines are silently discarded
+
+- **Component:** `@modelcontextprotocol/sdk` — `StdioServerTransport`; surfaced via `src/mcp/bin-stdio.ts`
+- **Status:** Left as-is — SDK behaviour, not a bug in `bin-stdio.ts`
+
+`StdioServerTransport` (the MCP stdio transport used by `bin-stdio.ts`) silently
+discards lines that are not valid JSON. It emits no error response on stdout when
+a malformed line is received; the server simply continues and processes subsequent
+valid JSON-RPC messages normally.
+
+This differs from `WebStandardStreamableHTTPServerTransport` (used by
+`http-transport.ts`) which returns a proper `{ jsonrpc: "2.0", error: { code:
+-32700, message: "Parse error: Invalid JSON" }, id: null }` body to the HTTP
+caller.
+
+The asymmetry is an MCP SDK internal design choice — not a bug in the
+`openlookup` transport layer. Both transports protect the server from crashing
+on bad input; they just differ in whether the parse error is surfaced to the
+caller.
+
+Pinned by `tests/mcp/bin-stdio.test.ts` →
+`bin-stdio subprocess — malformed stdin input > silently discards a non-JSON line
+and continues to serve valid requests`, which verifies that (a) no stdout output
+is produced for the bad line, and (b) the server keeps running and correctly
+handles the next valid request.
+
+No fix applied.
