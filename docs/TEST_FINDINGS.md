@@ -210,3 +210,33 @@ the current `true` value and carries a comment flagging the ambiguity.
 No fix applied. If the product intent is that marketing should also exclude free
 providers, change the source to `validForUse && !roleBased && !free` and update
 that test.
+
+---
+
+### Observation 2 — `StdioServerTransport`: malformed JSON lines are silently discarded
+
+- **Component:** `@modelcontextprotocol/sdk` — `StdioServerTransport`; surfaced via `src/mcp/bin-stdio.ts`
+- **Status:** Left as-is — SDK behaviour, not a bug in `bin-stdio.ts`
+
+`StdioServerTransport` (the MCP stdio transport used by `bin-stdio.ts`) silently
+discards lines that are not valid JSON. It emits no error response on stdout when
+a malformed line is received; the server simply continues and processes subsequent
+valid JSON-RPC messages normally.
+
+This differs from `WebStandardStreamableHTTPServerTransport` (used by
+`http-transport.ts`) which returns a proper `{ jsonrpc: "2.0", error: { code:
+-32700, message: "Parse error: Invalid JSON" }, id: null }` body to the HTTP
+caller.
+
+The asymmetry is an MCP SDK internal design choice — not a bug in the
+`openlookup` transport layer. Both transports protect the server from crashing
+on bad input; they just differ in whether the parse error is surfaced to the
+caller.
+
+Pinned by `tests/mcp/bin-stdio.test.ts` →
+`bin-stdio subprocess — malformed stdin input > silently discards a non-JSON line
+and continues to serve valid requests`, which verifies that (a) no stdout output
+is produced for the bad line, and (b) the server keeps running and correctly
+handles the next valid request.
+
+No fix applied.
