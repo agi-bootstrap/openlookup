@@ -44,12 +44,15 @@ describe("Topbar", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /sign out/i })).toBeInTheDocument());
   });
 
-  test("Sign out button has ghost variant styling", async () => {
+  test("Sign out button uses the sm size", async () => {
     vi.stubGlobal("fetch", makeFetch(ME_OK));
     renderWithProviders(<Topbar />);
     const btn = await screen.findByRole("button", { name: /sign out/i });
-    // Ghost variant applies hover:bg-gray-100 — no bg class by default, small size
+    // sm size applies h-8 px-3 text-xs; the ghost variant is a hover: modifier
+    // that jsdom can't evaluate, so size is the assertable property here.
     expect(btn).toHaveClass("h-8");
+    expect(btn).toHaveClass("px-3");
+    expect(btn).toHaveClass("text-xs");
   });
 
   test("clicking Sign out calls /web/logout POST", async () => {
@@ -65,8 +68,11 @@ describe("Topbar", () => {
       const calls = (mockFetch as ReturnType<typeof vi.fn>).mock.calls;
       const logoutCall = calls.find(([url]: [string]) => String(url).includes("/web/logout"));
       expect(logoutCall).toBeDefined();
-      expect(logoutCall[1]).toMatchObject({ method: "POST" });
     });
+    const calls = (mockFetch as ReturnType<typeof vi.fn>).mock.calls;
+    const logoutCall = calls.find(([url]: [string]) => String(url).includes("/web/logout"));
+    const [, logoutInit] = logoutCall ?? [];
+    expect(logoutInit).toMatchObject({ method: "POST" });
   });
 
   test("shows 0 credits while /web/me is loading", () => {

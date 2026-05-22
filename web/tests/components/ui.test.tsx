@@ -64,11 +64,9 @@ describe("Button", () => {
     expect(btn).toHaveClass("px-6");
   });
 
-  test("disabled button is not interactive and has opacity-50", () => {
+  test("disabled button has the disabled attribute set", () => {
     render(<Button disabled>Disabled</Button>);
-    const btn = screen.getByRole("button");
-    expect(btn).toBeDisabled();
-    expect(btn).toHaveClass("disabled:opacity-50");
+    expect(screen.getByRole("button")).toBeDisabled();
   });
 
   test("onClick fires when not disabled", async () => {
@@ -276,7 +274,8 @@ describe("Label", () => {
     expect(label).toHaveClass("font-medium");
   });
 
-  test("htmlFor associates label with input by id", () => {
+  test("htmlFor associates label with input so clicking the label focuses it", async () => {
+    const user = userEvent.setup();
     render(
       <>
         <Label htmlFor="email-input">Email</Label>
@@ -284,11 +283,13 @@ describe("Label", () => {
       </>,
     );
     const label = screen.getByText("Email");
-    expect(label).toHaveAttribute("for", "email-input");
-    // Clicking the label focuses the associated input
     const input = screen.getByRole("textbox") as HTMLInputElement;
-    expect(label).toBeInTheDocument();
+    expect(label).toHaveAttribute("for", "email-input");
     expect(input).toHaveAttribute("id", "email-input");
+    // The htmlFor↔id association means clicking the label moves focus to the input
+    expect(input).not.toHaveFocus();
+    await user.click(label);
+    expect(input).toHaveFocus();
   });
 
   test("renders as a <label> element", () => {

@@ -3,9 +3,11 @@ import { renderWithProviders, screen, within } from "../helpers/render";
 import { Sidebar } from "../../src/components/Sidebar";
 
 describe("Sidebar", () => {
-  test("renders brand name 'openlookup'", () => {
+  test("renders brand name 'openlookup' as a bold heading element", () => {
     renderWithProviders(<Sidebar />);
-    expect(screen.getByText("openlookup")).toHaveTextContent("openlookup");
+    // getByText throws if absent, so the lookup itself proves the brand renders;
+    // the class assertion confirms it is the styled brand element, not stray text.
+    expect(screen.getByText("openlookup")).toHaveClass("font-bold");
   });
 
   test("renders all four nav items with correct labels", () => {

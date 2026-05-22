@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, beforeEach } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
+import { Routes, Route } from "react-router-dom";
 import { renderWithProviders } from "../helpers/render";
 import { AuthedLayout } from "../../src/components/Layout";
 
@@ -68,5 +69,23 @@ describe("AuthedLayout", () => {
     vi.stubGlobal("fetch", makeFetch(ME_OK));
     renderWithProviders(<AuthedLayout />);
     await waitFor(() => expect(screen.getByText("500")).toBeInTheDocument());
+  });
+
+  test("renders the matched child route content through <Outlet />", async () => {
+    vi.stubGlobal("fetch", makeFetch(ME_OK));
+    // AuthedLayout is a parent route; its <Outlet /> should render the child route.
+    renderWithProviders(
+      <Routes>
+        <Route element={<AuthedLayout />}>
+          <Route path="/dashboard" element={<div>Child route content here</div>} />
+        </Route>
+      </Routes>,
+      { route: "/dashboard" },
+    );
+    // The Outlet-rendered child content appears alongside the layout chrome.
+    await waitFor(() => expect(screen.getByText("Child route content here")).toBeInTheDocument());
+    // And it sits inside the layout's <main>, not standalone.
+    const child = screen.getByText("Child route content here");
+    expect(child.closest("main")).not.toBeNull();
   });
 });
