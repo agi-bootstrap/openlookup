@@ -23,8 +23,20 @@ import { demoRoute } from "./routes/demo";
 import { mcpRoute } from "./mcp/http-transport";
 import { geoIpReady } from "./validators/ip";
 import { mountSpa } from "./static";
+import { setVendorAdapter } from "./onelookup/vendor";
+import { loadVendorConfig, hasAnyVendor } from "./onelookup/vendor-config";
+import { HttpVendorAdapter } from "./onelookup/vendors/http-vendor-adapter";
 
 export const app = new Hono();
+
+// Wire real vendor data sources when their keys are configured (see
+// .env.example). With no keys, NullVendorAdapter stays active and every
+// vendor-backed field is null. The test preload strips vendor keys, so the
+// suite always runs against NullVendorAdapter.
+const vendorConfig = loadVendorConfig();
+if (hasAnyVendor(vendorConfig)) {
+  setVendorAdapter(new HttpVendorAdapter(vendorConfig));
+}
 
 // Global error handler. Logs the real error to stderr but returns only an
 // opaque envelope to clients (no stack traces, no internal messages). Matches

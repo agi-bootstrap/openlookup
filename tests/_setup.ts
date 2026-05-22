@@ -33,6 +33,20 @@
 
 process.env.DB_PATH = ":memory:";
 
+// Vendor API keys must never reach the test process: the whole suite runs
+// against NullVendorAdapter with zero live vendor calls. `bun test` auto-loads
+// .env, so a developer's real keys are stripped here before any module loads.
+for (const k of [
+  "IPQS_API_KEY",
+  "SERPER_API_KEY",
+  "HLR_LOOKUPS_API_KEY",
+  "HLR_LOOKUPS_API_SECRET",
+  "DOMDETAILER_API_KEY",
+  "REALVALIDATION_API_KEY",
+]) {
+  delete process.env[k];
+}
+
 import type { Database } from "bun:sqlite";
 import { __setDbForTests } from "../src/lib/db";
 
