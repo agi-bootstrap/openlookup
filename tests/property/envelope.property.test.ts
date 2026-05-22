@@ -43,10 +43,10 @@ const OFFLINE_ENDPOINTS: Array<{ path: string; body: Record<string, unknown> }> 
   { path: "/api/v1/mnp-lookup", body: { phone_number: "+14155552671" } },
   { path: "/api/v1/nt-lookup", body: { phone_number: "+14155552671" } },
   { path: "/api/v1/reverse-phone-lookup", body: { phone_number: "+14155552671" } },
-  { path: "/api/v1/phone-append", body: { first_name: "Jane", last_name: "Smith", zip: "94102" } },
-  { path: "/api/v1/email-append", body: { first_name: "Jane", last_name: "Smith", zip: "94102" } },
+  { path: "/api/v1/phone-append", body: { input: { firstName: "Jane", lastName: "Smith", zip: "94102" } } },
+  { path: "/api/v1/email-append", body: { input: { firstName: "Jane", lastName: "Smith", zip: "94102" } } },
   { path: "/api/v1/mobile-finder", body: { work_email: "jane@example.com" } },
-  { path: "/api/v1/search-intent-lookup", body: { query: "best phone validation API" } },
+  { path: "/api/v1/search-intent-lookup", body: { q: "best phone validation API" } },
 ];
 
 // Path → request "type" string echoed back in data.request.type.
@@ -144,9 +144,7 @@ const arbValidRequest: fc.Arbitrary<{ path: string; body: Record<string, unknown
       .map(([path, first, last, zip, bypass]) => ({
         path,
         body: {
-          first_name: first,
-          last_name: last,
-          zip,
+          input: { firstName: first, lastName: last, zip },
           ...(bypass ? { bypass_cache: true } : {}),
         },
       })),
@@ -158,7 +156,7 @@ const arbValidRequest: fc.Arbitrary<{ path: string; body: Record<string, unknown
     // search-intent-lookup
     fc.tuple(arbValidQuery, fc.boolean()).map(([query, bypass]) => ({
       path: "/api/v1/search-intent-lookup",
-      body: { query, ...(bypass ? { bypass_cache: true } : {}) },
+      body: { q: query, ...(bypass ? { bypass_cache: true } : {}) },
     })),
   );
 
