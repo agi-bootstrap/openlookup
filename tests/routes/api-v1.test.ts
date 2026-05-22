@@ -113,6 +113,27 @@ describe("POST /api/v1/email", () => {
     expect(body.data.insights.deliverability.factors.mx_records).toBe(true);
     expect(body.data.classification.provider_type).toBe("FREE");
   });
+
+  // 1Lookup returns metadata.fallback_used on email responses. The handler
+  // must thread the validator's metadata_extra into the envelope — on a fresh
+  // call AND on a cache hit (metadata_extra must survive the result cache).
+  it("surfaces metadata.fallback_used on email responses (fresh and cached)", async () => {
+    clearResultCache();
+    const fresh = await call("/api/v1/email", { email: "fallback-probe@gmail.com" });
+    expect(fresh.status).toBe(200);
+    const freshBody = (await fresh.json()) as {
+      data: { metadata: { cache_hit: boolean; fallback_used: boolean } };
+    };
+    expect(freshBody.data.metadata.cache_hit).toBe(false);
+    expect(freshBody.data.metadata.fallback_used).toBe(false);
+
+    const cached = await call("/api/v1/email", { email: "fallback-probe@gmail.com" });
+    const cachedBody = (await cached.json()) as {
+      data: { metadata: { cache_hit: boolean; fallback_used: boolean } };
+    };
+    expect(cachedBody.data.metadata.cache_hit).toBe(true);
+    expect(cachedBody.data.metadata.fallback_used).toBe(false);
+  });
 });
 
 describe("POST /api/v1/ip", () => {

@@ -85,6 +85,45 @@ describe("buildEnvelope", () => {
     });
     expect(env.data.metadata.cached_at).toBe("2026-05-21T05:20:00.000Z");
   });
+
+  it("surfaces metadata_extra fields into data.metadata", () => {
+    const env = buildEnvelope({
+      type: "email",
+      input: { email: "a@b.com" },
+      startedAt: performance.now(),
+      insights: {},
+      classification: {},
+      recommendations: {
+        primary_action: "APPROVE",
+        secondary_actions: [],
+        user_message: "",
+        business_rules: {},
+      },
+      risk_assessment: { risk_level: "LOW", risk_factors: [], confidence_level: 80 },
+      metadata: { cache_hit: false, credits_used: 1, credits_remaining: 99, data_sources: [] },
+      metadata_extra: { fallback_used: false },
+    });
+    expect(env.data.metadata.fallback_used).toBe(false);
+  });
+
+  it("omits metadata_extra keys when none are supplied", () => {
+    const env = buildEnvelope({
+      type: "phone",
+      input: { phone_number: "+14155552671" },
+      startedAt: performance.now(),
+      insights: {},
+      classification: {},
+      recommendations: {
+        primary_action: "APPROVE",
+        secondary_actions: [],
+        user_message: "",
+        business_rules: {},
+      },
+      risk_assessment: { risk_level: "LOW", risk_factors: [], confidence_level: 80 },
+      metadata: { cache_hit: false, credits_used: 1, credits_remaining: 99, data_sources: [] },
+    });
+    expect("fallback_used" in env.data.metadata).toBe(false);
+  });
 });
 
 describe("buildError", () => {

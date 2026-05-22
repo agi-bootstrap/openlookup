@@ -66,6 +66,12 @@ export interface BuildEnvelopeInput<I> {
     data_sources: string[];
     cached_at?: string;
   };
+  /**
+   * Endpoint-specific extra metadata keys merged into `data.metadata`. Used
+   * for fields 1Lookup returns on some endpoints but not others (e.g. email's
+   * `fallback_used`). Canonical metadata keys always take precedence.
+   */
+  metadata_extra?: Record<string, unknown>;
 }
 
 export interface Envelope<I> {
@@ -88,6 +94,8 @@ export interface Envelope<I> {
       schema_version: "1.0";
       credits_remaining: number;
       cached_at?: string;
+      /** Endpoint-specific extra metadata keys (see BuildEnvelopeInput). */
+      [key: string]: unknown;
     };
     recommendations: Recommendations;
     risk_assessment: RiskAssessment;
@@ -109,6 +117,8 @@ export function buildEnvelope<I>(args: BuildEnvelopeInput<I>): Envelope<I> {
       insights: args.insights,
       classification: args.classification,
       metadata: {
+        // Extras first so the canonical keys below always take precedence.
+        ...(args.metadata_extra ?? {}),
         cache_hit: args.metadata.cache_hit,
         api_version: "1.0",
         credits_used: args.metadata.credits_used,

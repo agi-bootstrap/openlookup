@@ -37,6 +37,8 @@ export interface CachedEntry {
   risk_assessment: import("./envelope").RiskAssessment;
   /** data_sources from the original call. */
   data_sources: string[];
+  /** Endpoint-specific extra metadata keys (e.g. email's fallback_used). */
+  metadata_extra?: Record<string, unknown>;
 }
 
 function bucketFor(endpoint: string): LruCache<string, CachedEntry> {

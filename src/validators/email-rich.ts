@@ -194,5 +194,10 @@ export async function validateEmailRich(email: string): Promise<ValidatorOutput>
       confidence_level: 90,
     },
     data_sources: ["email_syntax", "dns_mx", "disposable_domains"],
+    // 1Lookup returns metadata.fallback_used on email responses. OpenLookup
+    // has no degraded fallback path (syntax + MX + disposable always run), so
+    // the honest value is always false — surfaced via the envelope's
+    // metadata_extra mechanism.
+    metadata_extra: { fallback_used: false },
   };
 }

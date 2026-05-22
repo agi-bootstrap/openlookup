@@ -53,6 +53,9 @@ exports[`characterization: email-rich — locks current behavior, may include bu
       "spam_trap_risk": "NONE",
     },
   },
+  "metadata_extra": {
+    "fallback_used": false,
+  },
   "recommendations": {
     "business_rules": {
       "allow_marketing": true,

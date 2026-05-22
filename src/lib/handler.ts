@@ -21,6 +21,12 @@ export interface ValidatorOutput {
   /** Sources actually consulted for this call (e.g., libphonenumber, dns). */
   data_sources: string[];
   /**
+   * Endpoint-specific extra metadata keys merged into `data.metadata` by the
+   * handler. For fields 1Lookup returns on some endpoints only (e.g. email's
+   * `fallback_used`). Survives the result cache.
+   */
+  metadata_extra?: Record<string, unknown>;
+  /**
    * Override the default 1-credit cost. Set to 0 to charge nothing (e.g.
    * mobile-finder when nothing was found).
    */
@@ -120,6 +126,7 @@ export async function runHandler<I, NormI extends string>(
           data_sources: hit.data_sources,
           cached_at: hit.cachedAt,
         },
+        metadata_extra: hit.metadata_extra,
       });
       c.header("Cache-Control", "no-store");
       return c.json(env, 200);
@@ -178,6 +185,7 @@ export async function runHandler<I, NormI extends string>(
     recommendations: result.recommendations,
     risk_assessment: result.risk_assessment,
     data_sources: result.data_sources,
+    metadata_extra: result.metadata_extra,
   });
 
   const env = buildEnvelope({
@@ -194,6 +202,7 @@ export async function runHandler<I, NormI extends string>(
       credits_remaining: creditsRemaining,
       data_sources: result.data_sources,
     },
+    metadata_extra: result.metadata_extra,
   });
   c.header("Cache-Control", "no-store");
   return c.json(env, 200);

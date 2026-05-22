@@ -372,7 +372,8 @@
           "credits_used": { "type": "integer", "minimum": 0, "description": "Credits charged for this call. 0 means cache-hit or success-based-billing no-match." },
           "credits_remaining": { "type": "integer", "minimum": 0 },
           "data_sources": { "type": "array", "items": { "type": "string" }, "description": "Names of data feeds consulted. 'heuristic-only' or [] means best-effort, not authoritative." },
-          "cached_at": { "type": "string", "format": "date-time", "description": "Present when cache_hit=true." }
+          "cached_at": { "type": "string", "format": "date-time", "description": "Present when cache_hit=true." },
+          "fallback_used": { "type": "boolean", "description": "Email endpoint only: true if a degraded verification path was used. Always false in this build (no fallback path)." }
         }
       },
       "Recommendations": {

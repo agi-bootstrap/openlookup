@@ -219,6 +219,16 @@ describe("validateEmailRich — valid business email, MX present, non-disposable
     const r = await validateEmailRich("john.doe@acme.com");
     expect(r.data_sources).toEqual(["email_syntax", "dns_mx", "disposable_domains"]);
   });
+  // 1Lookup's email response carries metadata.fallback_used (captured in
+  // comparison/reports/onelookup-2026-05-21T05-27-17-097Z.json) — a per-
+  // endpoint metadata field absent from phone/ip. The validator emits it via
+  // metadata_extra so the envelope surfaces it. OpenLookup never falls back to
+  // a degraded path, so the honest value is always false.
+  it("returns metadata_extra.fallback_used so the envelope can surface it", async () => {
+    stubMxPresent();
+    const r = await validateEmailRich("john.doe@acme.com");
+    expect(r.metadata_extra).toEqual({ fallback_used: false });
+  });
 });
 
 // Branch 3: Free provider (gmail.com), MX present → MEDIUM engagement, TIER_1_FREE
