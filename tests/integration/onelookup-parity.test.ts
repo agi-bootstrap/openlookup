@@ -1,6 +1,6 @@
 process.env.DB_PATH = ":memory:";
 
-import { describe, it, expect, beforeAll } from "bun:test";
+import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import { getDb } from "../../src/lib/db";
 import { hashApiKey } from "../../src/middleware/apiKey";
 import { createOrg, linkKey } from "../../src/lib/credits";
@@ -8,6 +8,7 @@ import { clearResultCache } from "../../src/lib/result-cache";
 import { app } from "../../src/server";
 import { shapeBuilders } from "../../src/onelookup/index";
 import { flattenPaths } from "../../scripts/build-onelookup-fixture";
+import { FIXTURES } from "../helpers/fixtures";
 import fixture from "../fixtures/onelookup-shapes.json";
 
 const LABEL = "paritytest";
@@ -18,12 +19,27 @@ const TEST_KEY = `lk_${"ab".repeat(24)}`;
 //   mobile-finder — 1Lookup plan-gated it; no captured shape
 const EXCLUDED = new Set(["account", "mobile-finder"]);
 
-// Representative request body per endpoint — matches scripts/capture-all.ts.
-const REQUEST: Record<string, unknown> = {
-  "hlr-lookup": { phone_number: "+14155552671" },
-};
+// fetch stub for the website endpoints — keeps the parity run off the network.
+// Returns a minimal valid 200 HTML page so the scraper validators produce real
+// data for the shape builders to restructure.
+const STUB_HTML =
+  "<!DOCTYPE html><html><head><title>Test Page</title>" +
+  '<meta name="description" content="A test page."></head>' +
+  "<body><h1>Hello World</h1><p>Integration test stub content.</p></body></html>";
+const originalFetch = globalThis.fetch;
 
 beforeAll(() => {
+  globalThis.fetch = async (): Promise<Response> => {
+    const encoded = new TextEncoder().encode(STUB_HTML);
+    return new Response(encoded, {
+      status: 200,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "content-length": String(encoded.byteLength),
+      },
+    });
+  };
+
   const db = getDb();
   db.run("DELETE FROM api_keys WHERE label LIKE ?", [`${LABEL}-%`]);
   const keyHash = hashApiKey(TEST_KEY);
@@ -34,6 +50,10 @@ beforeAll(() => {
   linkKey(keyHash, createOrg("growth"));
 });
 
+afterAll(() => {
+  globalThis.fetch = originalFetch;
+});
+
 const covered = Object.keys(shapeBuilders).filter((e) => !EXCLUDED.has(e));
 
 describe("1Lookup parity — OpenLookup returns no less than 1Lookup", () => {
@@ -41,8 +61,8 @@ describe("1Lookup parity — OpenLookup returns no less than 1Lookup", () => {
     it(`${endpoint}: response is a superset of 1Lookup's field paths`, async () => {
       const expected = (fixture as Record<string, string[]>)[endpoint];
       expect(expected, `fixture has no entry for ${endpoint}`).toBeDefined();
-      const body = REQUEST[endpoint];
-      expect(body, `no request body configured for ${endpoint}`).toBeDefined();
+      const body = FIXTURES[`/api/v1/${endpoint}`];
+      expect(body, `no FIXTURES body for ${endpoint}`).toBeDefined();
 
       clearResultCache();
       const res = await app.request(`/api/v1/${endpoint}`, {
