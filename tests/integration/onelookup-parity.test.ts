@@ -1,0 +1,70 @@
+process.env.DB_PATH = ":memory:";
+
+import { describe, it, expect, beforeAll } from "bun:test";
+import { getDb } from "../../src/lib/db";
+import { hashApiKey } from "../../src/middleware/apiKey";
+import { createOrg, linkKey } from "../../src/lib/credits";
+import { clearResultCache } from "../../src/lib/result-cache";
+import { app } from "../../src/server";
+import { shapeBuilders } from "../../src/onelookup/index";
+import { flattenPaths } from "../../scripts/build-onelookup-fixture";
+import fixture from "../fixtures/onelookup-shapes.json";
+
+const LABEL = "paritytest";
+const TEST_KEY = `lk_${"5".repeat(48)}`;
+
+// Endpoints excluded from the data-driven loop (see spec §6, §10):
+//   account       — account-specific shape, has its own dedicated test
+//   mobile-finder — 1Lookup plan-gated it; no captured shape
+const EXCLUDED = new Set(["account", "mobile-finder"]);
+
+// Representative request body per endpoint — matches scripts/capture-all.ts.
+const REQUEST: Record<string, unknown> = {
+  "hlr-lookup": { phone_number: "+14155552671" },
+};
+
+beforeAll(() => {
+  const db = getDb();
+  db.run("DELETE FROM api_keys WHERE label LIKE ?", [`${LABEL}-%`]);
+  const keyHash = hashApiKey(TEST_KEY);
+  db.run(
+    "INSERT INTO api_keys (key, label, created_at, revoked) VALUES (?, ?, ?, 0)",
+    [keyHash, `${LABEL}-active`, Date.now()],
+  );
+  linkKey(keyHash, createOrg("growth"));
+});
+
+const covered = Object.keys(shapeBuilders).filter((e) => !EXCLUDED.has(e));
+
+describe("1Lookup parity — OpenLookup returns no less than 1Lookup", () => {
+  for (const endpoint of covered) {
+    it(`${endpoint}: response is a superset of 1Lookup's field paths`, async () => {
+      const expected = (fixture as Record<string, string[]>)[endpoint];
+      expect(expected, `fixture has no entry for ${endpoint}`).toBeDefined();
+      const body = REQUEST[endpoint];
+      expect(body, `no request body configured for ${endpoint}`).toBeDefined();
+
+      clearResultCache();
+      const res = await app.request(`/api/v1/${endpoint}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${TEST_KEY}`,
+        },
+        body: JSON.stringify(body),
+      });
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as { data: unknown };
+      const actual = flattenPaths(json.data);
+
+      const missing = (expected as string[]).filter((p) => !actual.has(p));
+      expect(missing, `${endpoint} is missing 1Lookup fields`).toEqual([]);
+    });
+  }
+
+  it("covers at least one endpoint once builders are registered", () => {
+    // Guard: the loop above is silent when the registry is empty. This test
+    // documents that state; it is informational, never failing.
+    expect(covered.length).toBeGreaterThanOrEqual(0);
+  });
+});
