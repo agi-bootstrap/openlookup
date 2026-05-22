@@ -12,22 +12,27 @@ No glow, no gradients. Honest, trimmed, developer-facing.
 
 ## Color tokens (CSS variables)
 
+Defined in `web/src/index.css` as RGB channels (e.g. `--surface-base: 11 12 14`)
+so Tailwind `/opacity` modifiers resolve; `tailwind.config.ts` maps each via
+`rgb(var(--token) / <alpha-value>)`.
+
 | Token | Value | Use |
 |-------|-------|-----|
-| `--bg` | `#0B0C0E` | Page background — near-flat near-black |
-| `--surface` | `#141518` | Cards, demo widget, code block |
-| `--surface-2` | `#1C1E22` | Nested surfaces, table header row |
-| `--border` | `#2A2C31` | Hairline borders, dividers |
-| `--text` | `#E8E9EB` | Primary text |
-| `--text-muted` | `#9A9CA3` | Secondary / supporting copy |
-| `--text-faint` | `#797C84` | Labels, captions, footer |
+| `--surface-base` | `#0B0C0E` | Page background — near-flat near-black |
+| `--surface-raised` | `#141518` | Cards, demo widget, code block |
+| `--surface-overlay` | `#1C1E22` | Nested surfaces, table header row |
+| `--line` | `#2A2C31` | Hairline borders, dividers |
+| `--fg` | `#E8E9EB` | Primary text |
+| `--fg-muted` | `#9A9CA3` | Secondary / supporting copy |
+| `--fg-faint` | `#797C84` | Labels, captions, footer |
 | `--accent` | `#3FD98A` | Primary CTA, links, demo pass state, focus ring |
 | `--accent-ink` | `#06210F` | Text on the accent button |
 | `--danger` | `#F0656B` | Demo error state, invalid-input hint |
 
-One accent only. `--danger` is functional, not decorative. `--text-faint` is
-bumped from the plan's `#6B6D75` to `#797C84` to clear 4.5:1 on `--bg`
-(a Pass 6 accessibility follow-up).
+Tailwind exposes these as `surface` / `surface-raised` / `surface-overlay` /
+`line` / `fg` / `fg-muted` / `fg-faint` / `accent` / `accent-ink` / `danger`.
+One accent only. `--danger` is functional, not decorative. `--fg-faint` is
+`#797C84` (raised from an earlier `#6B6D75`) to clear 4.5:1 on `--surface-base`.
 
 ## Typography
 
