@@ -1,4 +1,4 @@
-import { describe, it, expect } from "bun:test";
+import { describe, it, expect, afterEach } from "bun:test";
 import {
   NullVendorAdapter,
   getVendorAdapter,
@@ -13,6 +13,10 @@ describe("NullVendorAdapter", () => {
 });
 
 describe("getVendorAdapter", () => {
+  afterEach(() => {
+    setVendorAdapter(new NullVendorAdapter());
+  });
+
   it("returns a NullVendorAdapter by default", () => {
     expect(getVendorAdapter()).toBeInstanceOf(NullVendorAdapter);
   });
@@ -21,6 +25,5 @@ describe("getVendorAdapter", () => {
     const replacement = new NullVendorAdapter();
     setVendorAdapter(replacement);
     expect(getVendorAdapter()).toBe(replacement);
-    setVendorAdapter(new NullVendorAdapter()); // restore for other tests
   });
 });

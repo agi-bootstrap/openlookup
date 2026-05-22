@@ -42,7 +42,7 @@ export interface VendorAdapter {
 
 /** The default adapter — no vendors wired; every method returns null. */
 export class NullVendorAdapter implements VendorAdapter {
-  async hlrLookup(): Promise<HlrVendorResult | null> {
+  async hlrLookup(_phoneNumber: string): Promise<HlrVendorResult | null> {
     return null;
   }
 }
