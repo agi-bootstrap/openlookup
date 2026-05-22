@@ -47,12 +47,12 @@ describe("cn (clsx + tailwind-merge)", () => {
     expect(result).toBe("text-sm font-medium px-4 py-2");
   });
 
-  test("accepts an object — truthy values included, falsy excluded", () => {
+  test("accepts an object — truthy keys included in order, falsy keys excluded", () => {
+    // clsx emits truthy keys in insertion order (text-red-500, font-bold);
+    // text-blue-500 is false so it is dropped; the two kept classes don't
+    // conflict so twMerge preserves both — exact output catches regressions.
     const result = cn({ "text-red-500": true, "text-blue-500": false, "font-bold": true });
-    // clsx picks up truthy keys; twMerge keeps both since they don't conflict
-    expect(result).toContain("text-red-500");
-    expect(result).toContain("font-bold");
-    expect(result).not.toContain("text-blue-500");
+    expect(result).toBe("text-red-500 font-bold");
   });
 
   test("accepts an array of class values", () => {

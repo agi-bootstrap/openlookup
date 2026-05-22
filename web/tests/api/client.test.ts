@@ -1,4 +1,4 @@
-import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, test, expect, vi, afterEach } from "vitest";
 import { api } from "../../src/api/client";
 
 // Helper that builds a minimal fetch mock returning a successful envelope

@@ -147,4 +147,22 @@ describe("App routing — authed routes redirect to /login when unauthenticated"
       expect(screen.getByRole("heading", { name: /sign in/i })).toBeInTheDocument(),
     );
   });
+
+  test("/lookups-history redirects to /login when unauthenticated", async () => {
+    vi.stubGlobal("fetch", makeUnauthenticatedFetch());
+    renderWithProviders(<App />, { route: "/lookups-history" });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /sign in/i })).toBeInTheDocument(),
+    );
+  });
+
+  test("/ (root) redirects to /login when unauthenticated", async () => {
+    // / first hits AuthedLayout (Navigate to /dashboard lives inside it);
+    // an unauthenticated useMe() makes the layout redirect to /login.
+    vi.stubGlobal("fetch", makeUnauthenticatedFetch());
+    renderWithProviders(<App />, { route: "/" });
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /sign in/i })).toBeInTheDocument(),
+    );
+  });
 });
