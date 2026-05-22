@@ -3,16 +3,50 @@
 
 process.env.DB_PATH = ":memory:";
 
-import { describe, it, expect, beforeAll } from "bun:test";
+import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import { getDb } from "../../src/lib/db";
 import { hashApiKey } from "../../src/middleware/apiKey";
 import { createOrg, linkKey } from "../../src/lib/credits";
 import { app } from "../../src/server";
+import { FIXTURES, ENDPOINT_PATHS } from "../helpers/fixtures";
+import { expectEnvelopeShape } from "../helpers/envelope";
+
+// ---------------------------------------------------------------------------
+// fetch stub for website endpoints — prevents live network calls in CI/CD.
+// Returns a minimal valid HTML 200 response so the scraper validators produce
+// a canonical SUCCESS envelope (scrape_status: "OK").
+// ---------------------------------------------------------------------------
+const STUB_HTML =
+  "<!DOCTYPE html><html><head><title>Test Page</title>" +
+  '<meta name="description" content="A test page."></head>' +
+  "<body><h1>Hello World</h1><p>Integration test stub content.</p></body></html>";
+
+const originalFetch = globalThis.fetch;
+const stubFetchResponse = (): Response => {
+  const body = STUB_HTML;
+  const encoder = new TextEncoder();
+  const encoded = encoder.encode(body);
+  return new Response(encoded, {
+    status: 200,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "content-length": String(encoded.byteLength),
+    },
+  });
+};
+
+// ---------------------------------------------------------------------------
 
 const TEST_KEY = `lk_${"4".repeat(48)}`;
 let orgId: string;
 
 beforeAll(() => {
+  // Install fetch stub before any tests run so website validators never hit
+  // real network.
+  globalThis.fetch = async (_input: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
+    return stubFetchResponse();
+  };
+
   const db = getDb();
   db.run("DELETE FROM api_keys WHERE label = ?", ["coverage"]);
   const keyHash = hashApiKey(TEST_KEY);
@@ -23,6 +57,11 @@ beforeAll(() => {
   ]);
   orgId = createOrg("enterprise"); // 1M credits — enough for the full coverage suite
   linkKey(keyHash, orgId);
+});
+
+afterAll(() => {
+  // Restore the original fetch so other test files are not affected.
+  globalThis.fetch = originalFetch;
 });
 
 async function callPost(path: string, body: unknown) {
@@ -40,44 +79,25 @@ interface EndpointCase {
   expectedCost?: number;
 }
 
-const ENDPOINTS: EndpointCase[] = [
-  { path: "/api/v1/phone", body: { phone_number: "+14155552671" } },
-  { path: "/api/v1/email", body: { email: "test@gmail.com" } },
-  { path: "/api/v1/ip", body: { ip: "8.8.8.8" } },
-  { path: "/api/v1/phone-spam", body: { phone_number: "+14155552671" } },
-  { path: "/api/v1/phone-scrub", body: { phone_number: "+14155552671" } },
-  { path: "/api/v1/hlr-lookup", body: { phone_number: "+14155552671" } },
-  { path: "/api/v1/mnp-lookup", body: { phone_number: "+14155552671" } },
-  { path: "/api/v1/nt-lookup", body: { phone_number: "+14155552671" } },
-  { path: "/api/v1/reverse-ip-append", body: { ip: "8.8.8.8" }, expectedCost: 0 },
-  { path: "/api/v1/reverse-phone-lookup", body: { phone_number: "+14155552671" }, expectedCost: 0 },
-  { path: "/api/v1/reverse-email-append", body: { email: "john.doe@anthropic.com" } },
-  {
-    path: "/api/v1/phone-append",
-    body: { first_name: "Jane", last_name: "Smith", zip: "94102" },
-    expectedCost: 0,
-  },
-  {
-    path: "/api/v1/email-append",
-    body: { first_name: "Jane", last_name: "Smith", zip: "94102" },
-    expectedCost: 0,
-  },
-  {
-    path: "/api/v1/mobile-finder",
-    body: { work_email: "jane@example.com" },
-    expectedCost: 0,
-  },
-  {
-    path: "/api/v1/email-enrichment",
-    body: { first_name: "Jane", last_name: "Smith", company_domain: "gmail.com" },
-  },
-  { path: "/api/v1/domain-seo-intelligence", body: { domain: "example.com" } },
-  {
-    path: "/api/v1/search-intent-lookup",
-    body: { query: "best phone validation API" },
-    expectedCost: 0,
-  },
-];
+// Endpoints with known expectedCost overrides (0 = no_match / success-based billing).
+// website-scraper: stub returns 200 + body → scrape_status OK → cost=1 (default).
+// website-contacts-scraper: stub returns 200 + no emails/phones/socials → matched=false → cost=0.
+const COST_OVERRIDES: Record<string, number> = {
+  "/api/v1/reverse-ip-append": 0,
+  "/api/v1/reverse-phone-lookup": 0,
+  "/api/v1/phone-append": 0,
+  "/api/v1/email-append": 0,
+  "/api/v1/mobile-finder": 0,
+  "/api/v1/search-intent-lookup": 0,
+  "/api/v1/website-contacts-scraper": 0,
+};
+
+// Build EndpointCase array from FIXTURES (canonical inputs) + cost overrides.
+const ENDPOINTS: EndpointCase[] = ENDPOINT_PATHS.map((path) => ({
+  path,
+  body: FIXTURES[path],
+  ...(path in COST_OVERRIDES ? { expectedCost: COST_OVERRIDES[path] } : {}),
+}));
 
 describe("endpoint coverage: every documented /api/v1 endpoint", () => {
   for (const ep of ENDPOINTS) {
@@ -95,13 +115,9 @@ describe("endpoint coverage: every documented /api/v1 endpoint", () => {
           risk_assessment: { risk_level: string };
         };
       };
-      expect(body.success).toBe(true);
-      expect(body.data.request.id).toMatch(/^[0-9a-f-]{36}$/);
-      expect(body.data.request.type).toBeDefined();
+      expectEnvelopeShape(body);
       expect(body.data.metadata.api_version).toBe("1.0");
       expect(body.data.metadata.schema_version).toBe("1.0");
-      expect(body.data.recommendations.primary_action).toBeDefined();
-      expect(body.data.risk_assessment.risk_level).toBeDefined();
       if (ep.expectedCost !== undefined) {
         expect(body.data.metadata.credits_used).toBe(ep.expectedCost);
       }
@@ -110,7 +126,7 @@ describe("endpoint coverage: every documented /api/v1 endpoint", () => {
 });
 
 describe("GET /api/v1/account", () => {
-  it("returns org status", async () => {
+  it("returns org status with plan and credits_remaining", async () => {
     const res = await app.request("/api/v1/account", {
       method: "GET",
       headers: { Authorization: `Bearer ${TEST_KEY}` },
@@ -118,8 +134,14 @@ describe("GET /api/v1/account", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       success: boolean;
-      data: { organization: { plan: string } };
+      data: {
+        organization: { id: string; plan: string };
+        subscription: { credits_remaining: number; credits_included: number };
+      };
     };
+    expect(body.success).toBe(true);
     expect(body.data.organization.plan).toBe("enterprise");
+    expect(typeof body.data.subscription.credits_remaining).toBe("number");
+    expect(body.data.subscription.credits_remaining).toBeGreaterThanOrEqual(0);
   });
 });

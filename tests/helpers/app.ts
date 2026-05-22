@@ -45,15 +45,21 @@ export function seedKeyAndOrg(plan = "enterprise", includedCredits?: number): Se
 /**
  * Call the in-process Hono app. Omit `token` to exercise the unauthenticated
  * path. GET requests are sent without a body.
+ *
+ * @param extraHeaders  Optional additional headers merged on top of the
+ *                      defaults. Useful in tests for e.g. X-Forwarded-For to
+ *                      give each test group its own IP rate-limit bucket.
  */
 export function callApi(
   path: string,
   body: unknown,
   token?: string,
   method = "POST",
+  extraHeaders?: Record<string, string>,
 ): Promise<Response> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (extraHeaders) Object.assign(headers, extraHeaders);
   return app.request(path, {
     method,
     headers,
