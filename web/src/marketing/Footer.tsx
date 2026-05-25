@@ -68,7 +68,7 @@ export default function Footer() {
         </div>
         <div className="mt-12 flex flex-col gap-2 border-t border-line pt-6 text-xs text-fg-faint sm:flex-row sm:items-center sm:justify-between">
           <p className="font-mono">OpenLookup · MIT licensed · {new Date().getFullYear()}</p>
-          <p>Open-source software. Not affiliated with 1Lookup.</p>
+          <p>Open-source. Self-hostable. Agent-native.</p>
         </div>
       </div>
     </footer>

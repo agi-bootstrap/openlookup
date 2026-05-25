@@ -114,7 +114,7 @@ describe("POST /api/v1/email", () => {
     expect(body.data.classification.provider_type).toBe("FREE");
   });
 
-  // 1Lookup returns metadata.fallback_used on email responses. The handler
+  // The envelope returns metadata.fallback_used on email responses. The handler
   // must thread the validator's metadata_extra into the envelope — on a fresh
   // call AND on a cache hit (metadata_extra must survive the result cache).
   it("surfaces metadata.fallback_used on email responses (fresh and cached)", async () => {
@@ -231,7 +231,7 @@ describe("POST /api/v1/email-enrichment", () => {
   });
 });
 
-describe("POST /api/v1/phone-append (1Lookup request schema)", () => {
+describe("POST /api/v1/phone-append (envelope request schema)", () => {
   it("accepts the nested camelCase input body", async () => {
     clearResultCache();
     const res = await call("/api/v1/phone-append", {
@@ -250,7 +250,7 @@ describe("POST /api/v1/phone-append (1Lookup request schema)", () => {
   });
 });
 
-describe("POST /api/v1/email-append (1Lookup request schema)", () => {
+describe("POST /api/v1/email-append (envelope request schema)", () => {
   it("accepts the nested camelCase input body", async () => {
     clearResultCache();
     const res = await call("/api/v1/email-append", {
@@ -264,7 +264,7 @@ describe("POST /api/v1/email-append (1Lookup request schema)", () => {
   });
 });
 
-describe("POST /api/v1/search-intent-lookup (1Lookup request schema)", () => {
+describe("POST /api/v1/search-intent-lookup (envelope request schema)", () => {
   it("accepts the `q` field", async () => {
     clearResultCache();
     const res = await call("/api/v1/search-intent-lookup", { q: "best phone validation api" });

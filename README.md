@@ -1,8 +1,15 @@
 # OpenLookup
 
-> Open-source REST API for phone, email, IP, and 16 other validation + intelligence endpoints. Self-hostable, no paywall, every response transparent about its data sources.
+> The open-source MCP for phone and telecom validation. HLR, MNP, carrier, line-type — plus email, IP, and 16 other validation endpoints. Self-hostable, MIT-licensed, no credit lock-in.
 
-[`llms.txt`](llms.txt) · [`OpenAPI 3.1`](openapi.json) · [MCP server](src/mcp)
+[Install MCP for Cursor / Claude Desktop](#mcp-server-for-claude-desktop--cursor--claude-code--openclaw) · [`llms.txt`](llms.txt) · [`OpenAPI 3.1`](openapi.json) · [MCP server](src/mcp)
+
+**Why OpenLookup**
+
+- **Phone-first.** HLR / MNP / carrier / NT-lookup — the telecom-grade primitives Twilio buries behind `--services` flags and ZeroBounce doesn't ship at all
+- **Agent-native.** A dedicated MCP with intent-named tools (`validate_phone`, `check_phone_spam`, …) — drop into Cursor / Claude Desktop / Claude Code in 30 seconds
+- **Yours to run.** MIT-licensed. Self-host, BYO vendor keys, or use the hosted demo — no per-credit billing, no SaaS lock-in
+- **20 endpoints, one server.** Phone, email, IP, reverse lookups, append, enrichment, scraping — all behind the same OpenAPI 3.1 + MCP surface
 
 ## Quickstart
 
@@ -84,11 +91,11 @@ Backed by MaxMind GeoLite2 when available; degrades to `country_code: "ZZ"` if m
 
 Full reference: [`llms-full.txt`](llms-full.txt). Self-describing manifest: `GET /api/v1`. OpenAPI: `GET /openapi.json` or `/api/v1/openapi.json`.
 
-## MCP server (for Claude Desktop / Cursor / Claude Code / OpenClaw)
+## MCP server (Cursor · Claude Code · Claude Desktop)
 
-Agents call validation as a native tool — no need to learn the REST shape.
+Agents call validation as a native tool — no need to learn the REST shape. 8 intent-named tools: `validate_phone`, `validate_email`, `validate_ip`, `check_phone_spam`, `enrich_email`, `scrape_website`, `extract_contacts`, `lookup_account`. Descriptor at `GET /.well-known/mcp.json`.
 
-**Stdio** (local Claude Desktop, Cursor, etc.) — add to `claude_desktop_config.json`:
+**Cursor** — add to `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (per-project):
 
 ```json
 {
@@ -103,9 +110,16 @@ Agents call validation as a native tool — no need to learn the REST shape.
 }
 ```
 
-**Streamable HTTP** (remote agents, OpenAI Responses API) — `POST http://localhost:3000/mcp` with `Authorization: Bearer lk_...`.
+**Claude Code** — one command:
 
-8 intent-named tools: `validate_phone`, `validate_email`, `validate_ip`, `check_phone_spam`, `enrich_email`, `scrape_website`, `extract_contacts`, `lookup_account`. Descriptor at `GET /.well-known/mcp.json`.
+```bash
+claude mcp add openlookup -- bun /absolute/path/to/this/repo/src/mcp/bin-stdio.ts \
+  --env LOOKUP_API_KEY=lk_...
+```
+
+**Claude Desktop** — add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows). Same JSON block as Cursor above.
+
+**Streamable HTTP** (remote agents, OpenAI Responses API) — `POST http://localhost:3000/mcp` with `Authorization: Bearer lk_...`.
 
 ## Response envelope
 
@@ -160,6 +174,28 @@ then the Bun server, which serves the SPA alongside the API.
 ## MaxMind GeoLite2 (optional, for accurate IP geo)
 
 The IP validator works without GeoLite2 — it just reports `country_code: "ZZ"`. To get real geo, download `GeoLite2-City.mmdb` from MaxMind and place at `data/GeoLite2-City.mmdb`. License caveat: GeoLite2 cannot be used in a fraud-detection product sold to third parties.
+
+## Deploy your own
+
+Both work with the free tier. Paid-vendor env vars (e.g. `HLR_LOOKUPS_API_KEY`, `IPQS_API_KEY`) can be left empty — only pure-compute endpoints are then live, which is the right default for a public demo.
+
+**Fly.io**:
+
+```bash
+brew install flyctl       # one time
+fly launch                # walk through the prompts; accepts the included fly.toml if present
+fly secrets set LOOKUP_API_KEY=lk_...
+```
+
+**Railway**:
+
+```bash
+npm i -g @railway/cli     # one time
+railway init && railway up
+railway variables set LOOKUP_API_KEY=lk_...
+```
+
+Both leave the demo `/api/v1/demo/{phone,email,ip}` endpoints unauthenticated and rate-limited. Authenticated endpoints require `Authorization: Bearer lk_...`.
 
 ## Production checklist
 

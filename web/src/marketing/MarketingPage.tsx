@@ -4,6 +4,7 @@ import Hero from "./Hero";
 import ProofStrip from "./ProofStrip";
 import Quickstart from "./Quickstart";
 import Features from "./Features";
+import FreeTools from "./FreeTools";
 import WhyOpenLookup from "./WhyOpenLookup";
 import AgentNative from "./AgentNative";
 import GetStarted from "./GetStarted";
@@ -16,7 +17,7 @@ export default function MarketingPage() {
     const root = document.documentElement;
     root.classList.add("ol-marketing");
     const prevTitle = document.title;
-    document.title = "OpenLookup — open-source phone, email & IP validation API";
+    document.title = "OpenLookup — open-source MCP for phone & telecom validation";
     return () => {
       root.classList.remove("ol-marketing");
       document.title = prevTitle;
@@ -31,6 +32,7 @@ export default function MarketingPage() {
         <ProofStrip />
         <Quickstart />
         <Features />
+        <FreeTools />
         <WhyOpenLookup />
         <AgentNative />
         <GetStarted />

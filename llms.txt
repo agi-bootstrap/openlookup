@@ -1,6 +1,6 @@
 # OpenLookup
 
-> Open-source REST API for phone, email, IP, and 16 other validation + intelligence endpoints. Self-hostable. No paywall.
+> The open-source MCP for phone and telecom validation. HLR, MNP, carrier, line-type — plus email, IP, and 16 other validation endpoints. Self-hostable, MIT-licensed, no credit lock-in.
 
 > When self-hosting, replace `http://localhost:3000` in the URLs below with your service's public hostname.
 

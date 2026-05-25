@@ -5,8 +5,8 @@ import { getDb } from "../../src/lib/db";
 import { hashApiKey } from "../../src/middleware/apiKey";
 import { createOrg, linkKey } from "../../src/lib/credits";
 import { app } from "../../src/server";
-import { flattenPaths } from "../../scripts/build-onelookup-fixture";
-import fixture from "../fixtures/onelookup-shapes.json";
+import { flattenPaths } from "../helpers/shape-paths";
+import fixture from "../fixtures/envelope-shapes.json";
 
 const TEST_KEY = `lk_${"c".repeat(48)}`;
 
@@ -22,8 +22,8 @@ beforeAll(() => {
   linkKey(keyHash, createOrg("growth"));
 });
 
-describe("GET /api/v1/account — 1Lookup parity", () => {
-  it("response is a superset of 1Lookup's account field paths", async () => {
+describe("GET /api/v1/account — envelope parity", () => {
+  it("response is a superset of the envelope's account field paths", async () => {
     const res = await app.request("/api/v1/account", {
       method: "GET",
       headers: { Authorization: `Bearer ${TEST_KEY}` },
@@ -34,7 +34,7 @@ describe("GET /api/v1/account — 1Lookup parity", () => {
     const expected = (fixture as Record<string, string[]>).account;
     expect(expected, "fixture has no account entry").toBeDefined();
     const missing = (expected as string[]).filter((p) => !actual.has(p));
-    expect(missing, "account is missing 1Lookup fields").toEqual([]);
+    expect(missing, "account is missing envelope fields").toEqual([]);
   });
 
   it("keeps OpenLookup's existing fields (D1 superset)", async () => {

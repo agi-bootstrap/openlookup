@@ -4,6 +4,7 @@ node_modules/
 # Build output
 dist/
 build/
+web/dist/
 *.tsbuildinfo
 
 # Environment / secrets
@@ -11,18 +12,17 @@ build/
 .env.*
 !.env.example
 
-# Local databases
+# Local SQLite database
 *.db
 *.db-shm
 *.db-wal
-*.mmdb
+
+# MaxMind GeoLite2 — license forbids redistribution; download separately
+data/*.mmdb
 
 # Logs
 *.log
 logs/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
 
 # Test coverage
 coverage/
@@ -31,12 +31,14 @@ coverage/
 
 # Mutation testing
 .stryker-tmp/
-reports/
+
+# Playwright / E2E
+test-results/
+playwright-report/
 
 # OS files
 .DS_Store
 Thumbs.db
-desktop.ini
 .AppleDouble
 .LSOverride
 
@@ -46,16 +48,14 @@ desktop.ini
 *.swp
 *.swo
 *~
-.history/
 
-# Internal tooling, planning, and local-only material
-.gstack/
+# Local-only / private (belt-and-suspenders — these are normally siblings, not nested)
+1lookup-private/
+1lookup-market-research/
+
+# Local tooling state (Claude Code, gstack) — never publish
 .claude/
-docs/*
-!docs/TEST_FINDINGS.md
-comparison/
-test-results/
-playwright-report/
+.gstack/
 
 # Misc
 .cache/

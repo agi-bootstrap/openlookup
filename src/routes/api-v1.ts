@@ -24,7 +24,7 @@ import { searchIntentLookup } from "../validators/search-intent-lookup";
 import { getOrgForKey, currentBalance, getPlanDefault } from "../lib/credits";
 import { hashApiKey } from "../middleware/apiKey";
 import { getDb } from "../lib/db";
-import { shapeBuilders } from "../onelookup/index";
+import { shapeBuilders } from "../wire-format/index";
 
 export const apiV1Route = new Hono();
 
@@ -169,9 +169,9 @@ apiV1Route.post("/reverse-email-append", async (c) =>
   }),
 );
 
-// ---- Append (skip-trace) — 1Lookup nested camelCase request schema -------
+// ---- Append (skip-trace) — nested camelCase request schema -------
 
-const OneLookupAppendReq = z
+const AppendReq = z
   .object({
     input: z
       .object({
@@ -188,7 +188,7 @@ const OneLookupAppendReq = z
 apiV1Route.post("/phone-append", async (c) =>
   runHandler(c, {
     endpoint: "phone-append",
-    requestSchema: OneLookupAppendReq,
+    requestSchema: AppendReq,
     cacheKey: (p) =>
       `${p.input.firstName}|${p.input.lastName}|${p.input.address ?? ""}|${p.input.zip ?? ""}`.toLowerCase(),
     validate: (p) =>
@@ -206,7 +206,7 @@ apiV1Route.post("/phone-append", async (c) =>
 apiV1Route.post("/email-append", async (c) =>
   runHandler(c, {
     endpoint: "email-append",
-    requestSchema: OneLookupAppendReq,
+    requestSchema: AppendReq,
     cacheKey: (p) =>
       `${p.input.firstName}|${p.input.lastName}|${p.input.address ?? ""}|${p.input.zip ?? ""}`.toLowerCase(),
     validate: (p) =>
@@ -332,7 +332,7 @@ apiV1Route.get("/account", (c) => {
     // Auth middleware already ran (so the key is valid) — but the key isn't
     // linked to an org yet. Return a synthetic trial-style response so
     // existing keys keep working. Per D1 (superset) it carries both
-    // OpenLookup's native fields and 1Lookup's token-shaped fields.
+    // OpenLookup's native fields and the envelope's token-shaped fields.
     return c.json({
       success: true,
       data: {

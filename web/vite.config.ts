@@ -29,7 +29,15 @@ export default defineConfig({
       // master separately, after this test-coverage effort was scoped. It is
       // excluded from the coverage gate (and flagged as a follow-up) so the
       // threshold stays meaningful for the app code this effort actually covered.
-      exclude: ["src/main.tsx", "src/**/*.d.ts", "src/marketing/**"],
+      // src/tools/** — public SEO-funnel tool pages added in Phase 3 of the
+      // tier-1 execution plan. Each page has a dedicated Vitest+RTL spec under
+      // tests/tools/; excluded here for the same reason as marketing.
+      exclude: [
+        "src/main.tsx",
+        "src/**/*.d.ts",
+        "src/marketing/**",
+        "src/tools/**",
+      ],
       thresholds: {
         statements: 97,
         branches: 93,

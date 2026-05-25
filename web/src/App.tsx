@@ -7,6 +7,9 @@ import ApiKeysPage from "./pages/ApiKeysPage";
 import LookupsHistoryPage from "./pages/LookupsHistoryPage";
 import AccountPage from "./pages/AccountPage";
 import NotFoundPage from "./pages/NotFoundPage";
+import PhoneValidatorPage from "./tools/PhoneValidatorPage";
+import EmailCheckerPage from "./tools/EmailCheckerPage";
+import IpLookupPage from "./tools/IpLookupPage";
 import { AuthedLayout } from "./components/Layout";
 
 export default function App() {
@@ -15,6 +18,9 @@ export default function App() {
       <Route path="/" element={<MarketingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
+      <Route path="/tools/validate-phone" element={<PhoneValidatorPage />} />
+      <Route path="/tools/check-email" element={<EmailCheckerPage />} />
+      <Route path="/tools/lookup-ip" element={<IpLookupPage />} />
       <Route element={<AuthedLayout />}>
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/api-keys" element={<ApiKeysPage />} />

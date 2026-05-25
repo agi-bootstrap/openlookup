@@ -8,7 +8,7 @@ function useGitHubStars() {
   const [stars, setStars] = useState<number | null>(null);
   useEffect(() => {
     let alive = true;
-    fetch("https://api.github.com/repos/openlookup/openlookup")
+    fetch("https://api.github.com/repos/agi-bootstrap/openlookup")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (alive && d && typeof d.stargazers_count === "number") setStars(d.stargazers_count);

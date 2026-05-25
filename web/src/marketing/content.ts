@@ -1,8 +1,8 @@
 // Shared content + constants for the OpenLookup marketing site.
 // Copy is honest and sourced (plan decision D1) — no fabricated metrics,
-// testimonials, or borrowed logos. Numbers trace to README + HEAD_TO_HEAD.md.
+// testimonials, or borrowed logos. Numbers trace to README + repo benchmarks.
 
-export const GITHUB_URL = "https://github.com/openlookup/openlookup";
+export const GITHUB_URL = "https://github.com/agi-bootstrap/openlookup";
 export const DOCS_URL = "/llms-full.txt"; // existing agent-discovery corpus
 export const OPENAPI_URL = "/openapi.json";
 export const MCP_DESCRIPTOR_URL = "/.well-known/mcp.json";
@@ -66,7 +66,7 @@ export const FEATURES = [
   },
 ] as const;
 
-// Honest comparison (plan section 6). Latency from HEAD_TO_HEAD.md.
+// Honest comparison (plan section 6). Latency from local benchmarks.
 export const COMPARISON = [
   { dimension: "Source code", ours: "Open, MIT-licensed", theirs: "Closed" },
   { dimension: "Hosting", ours: "Self-host: one binary + SQLite", theirs: "Vendor cloud only" },
@@ -112,7 +112,7 @@ export const QUICKSTART_RESPONSE = `{
 
 // Get-started (plan section 8) — it's free, here's the run command.
 export const INSTALL_STEPS = [
-  "git clone https://github.com/openlookup/openlookup",
+  "git clone https://github.com/agi-bootstrap/openlookup",
   "bun install",
   "bun run seed:key      # prints your API key",
   "bun src/server.ts     # → http://localhost:3000",

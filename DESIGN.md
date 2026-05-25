@@ -1,8 +1,8 @@
 # OpenLookup Marketing Site — DESIGN.md
 
-Source of truth for `/frontend-design`. Derived from the user-approved plan
-`docs/superpowers/plans/2026-05-21-openlookup-marketing-site.md` (decisions
-D1–D9, resolved via `/plan-design-review`). Do not relitigate these tokens.
+Source of truth for the marketing-site design tokens (colors, typography,
+spacing, motion). These have been reviewed and approved; do not relitigate
+without a design-review pass.
 
 ## Direction
 

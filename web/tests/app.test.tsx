@@ -62,7 +62,7 @@ describe("App routing — public routes", () => {
     vi.stubGlobal("fetch", makeUnauthenticatedFetch());
     renderWithProviders(<App />, { route: "/" });
     expect(
-      screen.getByRole("heading", { name: /one open api for/i }),
+      screen.getByRole("heading", { name: /the open-source mcp for/i }),
     ).toBeInTheDocument();
   });
 
@@ -76,6 +76,30 @@ describe("App routing — public routes", () => {
     vi.stubGlobal("fetch", makeUnauthenticatedFetch());
     renderWithProviders(<App />, { route: "/signup" });
     expect(screen.getByRole("heading", { name: /create account/i })).toBeInTheDocument();
+  });
+
+  test("/tools/validate-phone renders the phone-validator tool", () => {
+    vi.stubGlobal("fetch", makeUnauthenticatedFetch());
+    renderWithProviders(<App />, { route: "/tools/validate-phone" });
+    expect(
+      screen.getByRole("heading", { level: 1, name: /free phone number validator/i }),
+    ).toBeInTheDocument();
+  });
+
+  test("/tools/check-email renders the email-checker tool", () => {
+    vi.stubGlobal("fetch", makeUnauthenticatedFetch());
+    renderWithProviders(<App />, { route: "/tools/check-email" });
+    expect(
+      screen.getByRole("heading", { level: 1, name: /free email checker/i }),
+    ).toBeInTheDocument();
+  });
+
+  test("/tools/lookup-ip renders the IP-lookup tool", () => {
+    vi.stubGlobal("fetch", makeUnauthenticatedFetch());
+    renderWithProviders(<App />, { route: "/tools/lookup-ip" });
+    expect(
+      screen.getByRole("heading", { level: 1, name: /free ip address lookup/i }),
+    ).toBeInTheDocument();
   });
 
   test("unknown route renders NotFoundPage with '404' text", () => {

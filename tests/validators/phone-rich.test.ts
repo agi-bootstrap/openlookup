@@ -308,13 +308,12 @@ describe("validatePhoneRich — raw_api_fields shape for valid number", () => {
     expect(r.insights.raw_api_fields.ext).toBeNull();
   });
 
-  // 1Lookup returns 16 keys in data.insights.raw_api_fields — captured in
-  // comparison/reports/onelookup-2026-05-21T05-27-17-097Z.json (every phone
-  // success case). OpenLookup must return at least these keys so callers
-  // written against the 1Lookup wire shape keep working ("return no less than
-  // 1Lookup"). Values are null where OpenLookup has no carrier feed — the
+  // The phone envelope returns 16 keys in data.insights.raw_api_fields — the
+  // full set OpenLookup advertises. Every success case must include all of
+  // them so callers written against this wire shape keep working. Values are
+  // null where OpenLookup has no carrier feed — the
   // requirement is field presence, not fabricated carrier data.
-  it("returns every raw_api_fields key 1Lookup returns", () => {
+  it("returns every raw_api_fields key the envelope returns", () => {
     const oneLookupKeys = [
       "dnc",
       "dno",

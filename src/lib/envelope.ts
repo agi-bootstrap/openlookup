@@ -6,8 +6,7 @@ import { randomUUID } from "node:crypto";
  * Wraps any validator output in the canonical
  *   { success: true, data: { request, insights, classification, metadata,
  *                            recommendations, risk_assessment } }
- * shape that the real OpenLookup API returns. See `comparison/SHAPES.md` for the
- * captured wire format.
+ * shape that the OpenLookup REST + MCP surfaces both emit.
  *
  * Callers populate `insights`, `classification`, `recommendations`, and
  * `risk_assessment` with endpoint-specific content; this helper supplies the
@@ -68,7 +67,7 @@ export interface BuildEnvelopeInput<I> {
   };
   /**
    * Endpoint-specific extra metadata keys merged into `data.metadata`. Used
-   * for fields 1Lookup returns on some endpoints but not others (e.g. email's
+   * for fields the envelope returns on some endpoints but not others (e.g. email's
    * `fallback_used`). Canonical metadata keys always take precedence.
    */
   metadata_extra?: Record<string, unknown>;

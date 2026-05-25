@@ -9,16 +9,16 @@ export default function Hero() {
       <div className="ol-grid-texture pointer-events-none absolute inset-0 -z-10" aria-hidden />
       <Section className="grid items-center gap-12 py-20 lg:grid-cols-[1.04fr_0.96fr] lg:gap-16 lg:py-28">
         <div>
-          <Eyebrow className="animate-rise">Open source · MIT licensed</Eyebrow>
+          <Eyebrow className="animate-rise">Open source · MIT licensed · agent-native</Eyebrow>
           <h1 className="mt-6 text-display font-semibold tracking-tight text-fg animate-rise [animation-delay:60ms]">
-            One open API for{" "}
-            <span className="font-mono text-[0.84em] tracking-tight">phone</span>,{" "}
-            <span className="font-mono text-[0.84em] tracking-tight">email</span>, and{" "}
-            <span className="font-mono text-[0.84em] tracking-tight">IP</span> validation.
+            The open-source MCP for{" "}
+            <span className="font-mono text-[0.84em] tracking-tight">phone</span> and{" "}
+            <span className="font-mono text-[0.84em] tracking-tight">telecom</span> validation.
           </h1>
           <p className="mt-6 max-w-[46ch] text-body text-fg-muted animate-rise [animation-delay:120ms]">
-            Open-source, self-hostable, and honest about its data. Twenty endpoints —
-            and every response declares the sources behind its answer. No paywall.
+            HLR, MNP, carrier, line-type — plus email, IP, and 16 other validation
+            endpoints. Self-hostable, agent-native, and honest about every data source.
+            No credit lock-in.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3 animate-rise [animation-delay:180ms]">
             <Action to="/signup">Get started</Action>
@@ -28,7 +28,7 @@ export default function Hero() {
             </Action>
           </div>
           <p className="mt-6 font-mono text-xs text-fg-faint animate-rise [animation-delay:240ms]">
-            MIT licensed · runs as one binary · no credit card
+            MIT licensed · runs as one binary · no credit card · BYO vendor keys
           </p>
         </div>
         <div className="animate-rise [animation-delay:140ms]">

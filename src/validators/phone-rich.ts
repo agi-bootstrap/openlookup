@@ -122,7 +122,7 @@ function phoneValid(parsed: PhoneNumber, raw: string): ValidatorOutput {
         verification_method: "format-only",
       },
       raw_api_fields: {
-        // The 16 keys 1Lookup returns in raw_api_fields. Carrier-database
+        // The 16 keys the envelope returns in raw_api_fields. Carrier-database
         // fields (ocn, lata, class, network, ratecenter, state, dnc, dno,
         // good, delay, reason) require a paid telco feed this build does not
         // have — reported as null, never fabricated. lrn/port_type/reachable
@@ -144,7 +144,7 @@ function phoneValid(parsed: PhoneNumber, raw: string): ValidatorOutput {
         port_type: "0",
         reachable: "1",
         ratecenter: null,
-        // libphonenumber extras OpenLookup surfaces beyond the 1Lookup set:
+        // libphonenumber extras OpenLookup surfaces beyond the envelope set:
         e164: e164,
         country_calling_code: parsed.countryCallingCode,
         ext: parsed.ext ?? null,

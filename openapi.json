@@ -3,8 +3,8 @@
   "info": {
     "title": "OpenLookup API",
     "version": "1.0.0",
-    "summary": "Validate phone numbers, emails, and IP addresses + 17 other intelligence endpoints.",
-    "description": "Open-source REST API for phone, email, IP, and 16 other validation + intelligence endpoints. Self-hostable, no paywall, all responses transparent about data sources. See /llms.txt for the agent-friendly index and /.well-known/mcp.json for the MCP server.",
+    "summary": "Open-source MCP + REST API for phone, telecom, email, and IP validation. HLR, MNP, carrier, line-type, plus 16 other endpoints.",
+    "description": "The open-source MCP for phone and telecom validation. HLR, MNP, carrier, line-type — plus email, IP, and 16 other validation endpoints. Self-hostable, MIT-licensed, no credit lock-in. See /llms.txt for the agent-friendly index and /.well-known/mcp.json for the MCP server.",
     "contact": { "name": "openlookup", "url": "https://github.com/agi-bootstrap/openlookup" },
     "license": { "name": "MIT" }
   },

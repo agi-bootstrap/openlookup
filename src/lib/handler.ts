@@ -9,9 +9,9 @@ import {
 } from "./envelope";
 import { getCached, setCached } from "./result-cache";
 import { deduct, getOrgForKey } from "./credits";
-import { mergeOneLookupShape } from "../onelookup/merge";
-import { getVendorAdapter } from "../onelookup/vendor";
-import type { ShapeBuilder } from "../onelookup/types";
+import { mergeShape } from "../wire-format/merge";
+import { getVendorAdapter } from "../wire-format/vendor";
+import type { ShapeBuilder } from "../wire-format/types";
 
 /**
  * Output of a validator: everything an envelope needs except request metadata.
@@ -25,7 +25,7 @@ export interface ValidatorOutput {
   data_sources: string[];
   /**
    * Endpoint-specific extra metadata keys merged into `data.metadata` by the
-   * handler. For fields 1Lookup returns on some endpoints only (e.g. email's
+   * handler. For fields the envelope returns on some endpoints only (e.g. email's
    * `fallback_used`). Survives the result cache.
    */
   metadata_extra?: Record<string, unknown>;
@@ -63,8 +63,8 @@ export interface HandlerSpec<I, NormI extends string> {
   /** Default credit cost when validator doesn't override. */
   defaultCost?: number;
   /**
-   * Optional 1Lookup-compatibility shape builder. When set, runHandler invokes
-   * it after the native validator and merges its 1Lookup-shaped blocks onto the
+   * Optional envelope-compatibility shape builder. When set, runHandler invokes
+   * it after the native validator and merges its envelope blocks onto the
    * result before caching and enveloping. May throw — the handler treats throws
    * as 500 INTERNAL_ERROR.
    */
@@ -164,7 +164,7 @@ export async function runHandler<I, NormI extends string>(
     );
   }
 
-  // 1Lookup-compatibility layer: merge endpoint-specific 1Lookup-shaped blocks
+  // envelope-compatibility layer: merge endpoint-specific envelope blocks
   // onto the native validator output before it is cached and enveloped.
   if (spec.oneLookupShape) {
     try {
@@ -173,7 +173,7 @@ export async function runHandler<I, NormI extends string>(
         native: result,
         vendor: getVendorAdapter(),
       });
-      result = mergeOneLookupShape(result, shape);
+      result = mergeShape(result, shape);
     } catch (e) {
       console.error(`[${spec.endpoint}] oneLookupShape threw`, e);
       return c.json(buildError("INTERNAL_ERROR", "internal_error", "server_error"), 500);

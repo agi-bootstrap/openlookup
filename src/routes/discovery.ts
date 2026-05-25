@@ -99,7 +99,7 @@ const MANIFEST = {
   base_url: "/api/v1",
   source: "https://github.com/agi-bootstrap/openlookup",
   description:
-    "Open-source REST API for phone, email, IP, and 16 other validation + intelligence endpoints. Self-hostable. No paywall.",
+    "The open-source MCP for phone and telecom validation. HLR, MNP, carrier, line-type — plus email, IP, and 16 other validation endpoints. Self-hostable, MIT-licensed, no credit lock-in.",
   authentication: { type: "bearer", header: "Authorization", format: "Bearer lk_<48-hex>" },
   rate_limits: {
     per_ip_per_minute: 100,

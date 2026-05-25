@@ -20,12 +20,13 @@ import { ipRoute } from "./routes/validate-ip";
 import { apiV1Route } from "./routes/api-v1";
 import { discoveryRoute } from "./routes/discovery";
 import { demoRoute } from "./routes/demo";
+import { sitemapRoute } from "./routes/sitemap";
 import { mcpRoute } from "./mcp/http-transport";
 import { geoIpReady } from "./validators/ip";
 import { mountSpa } from "./static";
-import { setVendorAdapter } from "./onelookup/vendor";
-import { loadVendorConfig, hasAnyVendor } from "./onelookup/vendor-config";
-import { HttpVendorAdapter } from "./onelookup/vendors/http-vendor-adapter";
+import { setVendorAdapter } from "./wire-format/vendor";
+import { loadVendorConfig, hasAnyVendor } from "./wire-format/vendor-config";
+import { HttpVendorAdapter } from "./wire-format/vendors/http-vendor-adapter";
 
 export const app = new Hono();
 
@@ -80,6 +81,11 @@ app.get("/health", (c) => c.json({ ok: true }));
 // Mounted BEFORE any /api/v1 middleware so agents can fetch it unauthenticated.
 // Discovery responses are static and have no credit/auth implications.
 app.route("/", discoveryRoute);
+
+// SEO surface — sitemap.xml + robots.txt. Same "public, no auth, mount before
+// the SPA fallback" treatment as discovery; routes are listed in
+// 1lookup-market-research/tier-1-execution-plan.md Phase 3.
+app.route("/", sitemapRoute);
 
 // CORS allowlist for /v1/*. Parsed once from `config.allowedOrigins`
 // (the validated, comma-split projection of the `ALLOWED_ORIGINS` env var).

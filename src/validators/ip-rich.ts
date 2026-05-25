@@ -68,7 +68,7 @@ export async function validateIpRich(ip: string): Promise<ValidatorOutput> {
   if (isPrivateIp(ip)) {
     return {
       insights: {
-        // Full 8-key network / 11-key location blocks — same shape 1Lookup
+        // Full 8-key network / 11-key location blocks — same shape the envelope
         // returns for private IPs. Geo fields are null (a private IP has no
         // public geolocation); reputation fields use the same conservative
         // defaults as the public-IP path so the shape is uniform.

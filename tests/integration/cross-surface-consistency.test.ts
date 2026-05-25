@@ -6,7 +6,7 @@ import path from "node:path";
 import { app } from "../../src/server";
 
 const CANONICAL_PHRASE =
-  "Open-source REST API for phone, email, IP, and 16 other validation + intelligence endpoints";
+  "The open-source MCP for phone and telecom validation. HLR, MNP, carrier, line-type — plus email, IP, and 16 other validation endpoints";
 
 const REPO_ROOT = path.resolve(import.meta.dir, "../..");
 
